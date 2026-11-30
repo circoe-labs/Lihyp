@@ -78,6 +78,16 @@
 <div class="wide form-section-title"><span class="step-number">2</span> <h3 data-i18n="stepVehicle">Solutions à comparer</h3></div>
                 <p class="wide small muted" data-i18n="compareHint">Sélectionnez au moins deux modèles. Les prix et facteurs de chaque énergie proviennent du référentiel France.</p>
                 <div class="wide form-note hidden" id="catalogue-notice"></div>
+                <div class="wide ux-guest-pick">
+                  <label for="simulation-reference" data-i18n="guestReferenceLabel">Choisir un modèle du référentiel</label>
+                  <select id="simulation-reference" aria-label="Modèle du référentiel"><option value="">Chargement des modèles…</option></select>
+                  <div class="ux-guest-pick-actions">
+                    <button class="button primary" type="button" id="simulation-add-reference" data-i18n="guestUseReference">Ajouter à ma comparaison</button>
+                    <button class="button outline" type="button" id="simulation-create-vehicle" data-i18n="guestCreateVehicle">Créer mon véhicule</button>
+                  </div>
+                  <p class="small muted" data-i18n="guestVehicleHint">Les modèles partagés sont disponibles à tous. Les véhicules que vous créez sont privés et temporaires.</p>
+                  <p class="small hidden" id="guest-vehicle-feedback" role="status" aria-live="polite"></p>
+                </div>
                 <div class="wide compare-options" id="vehicle-compare-options" role="group" aria-label="Véhicules à comparer"></div>
                                   <div class="wide ux-vehicle-pick-link"><button type="button" class="button outline" data-goto="vehicles" data-i18n="uxManageVehicles">Gérer les véhicules</button></div>
                 </div></section>
@@ -332,5 +342,37 @@
       </div>
     </main>
   </div>
+
+  <dialog id="guest-vehicle-modal" class="guest-vehicle-modal" aria-labelledby="guest-vehicle-title">
+    <div class="ux-guest-modal-header">
+      <div><h3 id="guest-vehicle-title" data-i18n="guestCreateVehicle">Créer mon véhicule</h3>
+        <p class="small muted" data-i18n="guestModalHint">Cette fiche est visible uniquement dans votre session. Elle ne modifie pas le référentiel commun.</p></div>
+      <button type="button" class="button outline" id="guest-modal-close" data-i18n="guestCancel">Annuler</button>
+    </div>
+    <form id="guest-vehicle-form" class="form-grid">
+      <label class="wide"><span data-i18n="modelName">Nom de variante</span><input name="label" required minlength="2" placeholder="Mon autocar" /></label>
+      <label><span data-i18n="manufacturer">Constructeur</span><input name="manufacturer" required placeholder="Constructeur" /></label>
+      <label><span data-i18n="model">Modèle</span><input name="model" required placeholder="Modèle" /></label>
+      <label><span data-i18n="seats">Places utiles</span><input name="seats" type="number" min="1" max="150" value="55" required /></label>
+      <label><span data-i18n="energy">Énergie</span><select name="energy_code"><option value="DIESEL">Gazole (L)</option><option value="BIOGNV">BioGNV (kg)</option><option value="ELECTRIC">Électricité (kWh)</option><option value="H2">Hydrogène (kg)</option></select></label>
+      <label><span data-i18n="consumptionKm">Consommation / km</span><input name="consumption_per_km" inputmode="decimal" placeholder="0.26" required /></label>
+      <label><span data-i18n="consumptionHour">Consommation / h</span><input name="consumption_per_hour" inputmode="decimal" value="0" required /></label>
+      <label><span data-i18n="capacity">Réservoir / batterie utile</span><input name="usable_capacity" inputmode="decimal" placeholder="310" required /></label>
+      <label><span data-i18n="reserve">Réserve</span><input name="reserve" inputmode="decimal" value="25" required /></label>
+      <details class="wide advanced-settings"><summary data-i18n="advancedVehicle">Coûts avancés (facultatif)</summary>
+        <div class="form-grid">
+          <label><span data-i18n="maintenance">Maintenance EUR/km</span><input name="maintenance_eur_per_km" inputmode="decimal" value="0" /></label>
+          <label><span data-i18n="labor">Personnel EUR/h</span><input name="labor_eur_per_h" inputmode="decimal" value="0" /></label>
+          <label><span data-i18n="purchase">Acquisition EUR</span><input name="purchase_eur" inputmode="decimal" value="0" /></label>
+          <label><span data-i18n="residual">Valeur résiduelle EUR</span><input name="residual_eur" inputmode="decimal" value="0" /></label>
+          <label><span data-i18n="life">Durée de vie (ans)</span><input name="life_years" type="number" value="10" min="1" max="80" /></label>
+          <label><span data-i18n="insurance">Assurance EUR/an</span><input name="insurance_eur_year" inputmode="decimal" value="0" /></label>
+        </div>
+      </details>
+      <label class="wide"><span data-i18n="source">Source / méthode</span><input name="source" required minlength="5" value="Caractéristiques saisies par le visiteur" /></label>
+      <p class="wide form-message hidden" id="guest-form-error" role="alert"></p>
+      <div class="wide actions"><button class="button primary" type="submit" data-i18n="guestSaveVehicle">Ajouter à la comparaison</button></div>
+    </form>
+  </dialog>
 </body>
 </html>

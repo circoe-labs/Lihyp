@@ -157,7 +157,10 @@ CREATE TRIGGER IF NOT EXISTS energy_no_delete BEFORE DELETE ON energy_versions
 BEGIN SELECT RAISE(ABORT, 'energy revisions are immutable'); END;
 CREATE TRIGGER IF NOT EXISTS vehicle_no_update BEFORE UPDATE ON vehicle_versions
 BEGIN SELECT RAISE(ABORT, 'vehicle revisions are immutable'); END;
-CREATE TRIGGER IF NOT EXISTS vehicle_no_delete BEFORE DELETE ON vehicle_versions
+-- Shared vehicle versions stay immutable; guest versions may be purged after idle TTL.
+DROP TRIGGER IF EXISTS vehicle_no_delete;
+CREATE TRIGGER vehicle_no_delete BEFORE DELETE ON vehicle_versions
+WHEN substr(coalesce((SELECT username FROM users WHERE id=OLD.created_by), ''), 1, 6) != 'guest_'
 BEGIN SELECT RAISE(ABORT, 'vehicle revisions are immutable'); END;
 CREATE TRIGGER IF NOT EXISTS station_no_update BEFORE UPDATE ON station_versions
 BEGIN SELECT RAISE(ABORT, 'station revisions are immutable'); END;

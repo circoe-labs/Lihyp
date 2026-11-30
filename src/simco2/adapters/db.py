@@ -147,21 +147,28 @@ class Database:
                         (self.hasher.hash(password), user["id"]))
             con.execute("DELETE FROM session_tokens WHERE user_id=?", (user["id"],))
 
-    def actor_for_token(self, token: str) -> dict | None:
+    def actor_for_token(self, token: str, *, renew_guest: bool = False) -> dict | None:
+        """Resolve the actor and optionally renew the guest's idle deadline.
+
+        A public session expires 20 minutes after its last authorized request.
+        Its creation time is retained for audit and is never rewritten.
+        """
         if not token:
             return None
         h = hashlib.sha256(token.encode()).hexdigest()
         with self.session() as con:
             row = con.execute("""SELECT u.id, u.username, u.active, u.created_at, t.expires_at
-               FROM session_tokens t JOIN users u ON t.user_id=u.id WHERE t.token_hash=?""", (h,)).fetchone()
+               FROM session_tokens t JOIN users u ON t.user_id=u.id WHERE t.token_hash=?""",
+                (h,)).fetchone()
             if not row or not row["active"]:
                 return None
             now = datetime.now(timezone.utc)
             if datetime.fromisoformat(row["expires_at"]) <= now:
                 return None
-            if (row["username"].startswith("guest_") and
-                    datetime.fromisoformat(row["created_at"]) + PUBLIC_SESSION_TTL <= now):
-                return None
+            is_guest = row["username"].startswith("guest_")
+            if renew_guest and is_guest:
+                con.execute("UPDATE session_tokens SET expires_at=? WHERE token_hash=?",
+                            ((now + PUBLIC_SESSION_TTL).isoformat(), h))
             return {"id": row["id"], "username": row["username"],
                     "created_at": row["created_at"]}
 
@@ -171,12 +178,14 @@ class Database:
         Executed in one transaction. Permanent admin records, the shared energy/
         vehicle/station catalogues and their immutable versions are never touched.
         """
-        cutoff = (datetime.now(timezone.utc) - PUBLIC_SESSION_TTL).isoformat()
+        now = utc_now()
         with self.session() as con:
             con.execute("BEGIN IMMEDIATE")
             guests = [row["id"] for row in con.execute(
-                "SELECT id FROM users WHERE substr(username, 1, 6)='guest_' AND created_at<=?",
-                (cutoff,)).fetchall()]
+                """SELECT u.id FROM users u WHERE substr(u.username, 1, 6)='guest_'
+                   AND NOT EXISTS (SELECT 1 FROM session_tokens t
+                       WHERE t.user_id=u.id AND t.expires_at>?)""",
+                (now,)).fetchall()]
             for uid in guests:
                 # Delete dependent rows before their owners. Guest-only deletes
                 # are permitted by narrow immutable-result trigger exceptions.
@@ -188,6 +197,7 @@ class Database:
                     (SELECT id FROM scenarios WHERE owner_id=?)""", (uid,))
                 con.execute("DELETE FROM scenarios WHERE owner_id=?", (uid,))
                 con.execute("DELETE FROM route_quotes WHERE owner_id=?", (uid,))
+                con.execute("DELETE FROM vehicle_versions WHERE created_by=?", (uid,))
                 con.execute("DELETE FROM audit_events WHERE actor_id=?", (uid,))
                 con.execute("DELETE FROM session_tokens WHERE user_id=?", (uid,))
                 con.execute("DELETE FROM users WHERE id=?", (uid,))
@@ -286,26 +296,63 @@ class Database:
                         {"country_iso":country,"energy_code":code},
                         {"archived":True})
 
-    def list_vehicles(self) -> list[dict]:
+    def list_vehicles(self, actor: str | None = None) -> list[dict]:
+        """Shared administrator versions plus the caller's own temporary versions."""
         with self.session() as con:
-            rows = con.execute("""SELECT * FROM vehicle_versions v
-                WHERE revision=(SELECT MAX(revision) FROM vehicle_versions x
-                   WHERE x.vehicle_key=v.vehicle_key)
-                ORDER BY created_at DESC""").fetchall()
+            rows = con.execute("""SELECT v.* FROM vehicle_versions v
+                JOIN users u ON u.id=v.created_by
+                WHERE (substr(u.username, 1, 6) != 'guest_' OR v.created_by=?)
+                  AND v.revision=(SELECT MAX(x.revision) FROM vehicle_versions x
+                                  WHERE x.vehicle_key=v.vehicle_key)
+                ORDER BY v.created_at DESC""", (actor,)).fetchall()
+            return [{**self._version_row(r), "scope": (
+                "temporary" if r["created_by"] == actor and
+                self._is_guest_id(con, actor) else "shared")} for r in rows]
+
+    @staticmethod
+    def _is_guest_id(con, actor: str | None) -> bool:
+        if actor is None:
+            return False
+        row = con.execute("SELECT username FROM users WHERE id=?", (actor,)).fetchone()
+        return bool(row and row["username"].startswith("guest_"))
+
+    def get_vehicle(self, version_id: str, actor: str | None = None) -> dict:
+        with self.session() as con:
+            row = con.execute("""SELECT v.* FROM vehicle_versions v
+                JOIN users u ON u.id=v.created_by
+                WHERE v.id=? AND (substr(u.username, 1, 6) != 'guest_' OR v.created_by=?)""",
+                (version_id, actor)).fetchone()
+            if not row:
+                raise MissingReference("Version véhicule inexistante ou non accessible")
+            return {**self._version_row(row),
+                    "scope": "temporary" if self._is_guest_id(con, row["created_by"]) else "shared"}
+
+    def vehicle_history(self, vehicle_key: str, actor: str | None = None) -> list[dict]:
+        with self.session() as con:
+            rows = con.execute("""SELECT v.* FROM vehicle_versions v
+                JOIN users u ON u.id=v.created_by
+                WHERE v.vehicle_key=? AND
+                      (substr(u.username, 1, 6) != 'guest_' OR v.created_by=?)
+                ORDER BY v.revision DESC""", (vehicle_key, actor)).fetchall()
             return [self._version_row(r) for r in rows]
 
-    def get_vehicle(self, version_id: str) -> dict:
+    def create_temporary_vehicle(self, payload: dict, actor: str) -> dict:
+        """Guest-only insert: no ability to modify shared versions or other guests."""
+        vid, key = rid(), rid()
         with self.session() as con:
-            row = con.execute("SELECT * FROM vehicle_versions WHERE id=?", (version_id,)).fetchone()
-        if not row:
-            raise MissingReference("Version véhicule inexistante")
-        return self._version_row(row)
-
-    def vehicle_history(self, vehicle_key: str) -> list[dict]:
-        with self.session() as con:
-            rows = con.execute("""SELECT * FROM vehicle_versions WHERE vehicle_key=?
-                ORDER BY revision DESC""", (vehicle_key,)).fetchall()
-            return [self._version_row(r) for r in rows]
+            con.execute("BEGIN IMMEDIATE")
+            if not self._is_guest_id(con, actor):
+                raise DomainError("forbidden", "Compte public requis")
+            number = con.execute(
+                "SELECT COUNT(*) FROM vehicle_versions WHERE created_by=?", (actor,)
+            ).fetchone()[0]
+            if number >= 12:
+                raise DomainError("guest_vehicle_limit", "12 véhicules temporaires maximum par session")
+            con.execute("INSERT INTO vehicle_versions VALUES (?, ?, ?, ?, ?, ?)",
+                        (vid, key, 1, jdump(payload), actor, utc_now()))
+            self._event(con, actor, "vehicle", vid, "create_temporary", None,
+                        {"label": payload["label"]})
+        return self.get_vehicle(vid, actor)
 
     def append_vehicle(self, payload: dict, actor: str, vehicle_key: str | None = None) -> dict:
         key = vehicle_key or rid()

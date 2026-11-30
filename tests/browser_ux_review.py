@@ -76,6 +76,10 @@ async def main():
             await page.locator('#scenario-form').wait_for(state='visible')
             assert await page.locator('#login').is_hidden()
             assert await page.locator('#ux-route-distance').inner_text()=='—'
+            # The public bootstrap also loads the reference library asynchronously.
+            # Wait for the four shared admin vehicles instead of racing that fetch.
+            await page.wait_for_function(
+                "document.querySelectorAll('.ux-vehicle-input .compare-option').length===4")
             assert await page.locator('.ux-vehicle-input .compare-option').count()==4
             assert not await page.locator('#comparison-results').is_hidden()
             # 1. Three input steps share the top row; map and results are full width below.

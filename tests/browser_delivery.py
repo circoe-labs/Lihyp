@@ -107,6 +107,26 @@ async def check():
                     assert parse_qs(urlsplit(resources[f"/assets/{filename}"]).query)["v"] == [version]
                 assert await page.locator('[data-i18n="uxDistance"]').inner_text() == "Distance"
                 assert await page.locator('[data-i18n="uxComparisonTitle"]').inner_text() == "Comparaison des véhicules"
+                # Guest visitor: reference model is offered in Simulations and
+                # is saved only in the temporary workspace, never admin catalog.
+                await page.wait_for_function(
+                    "document.querySelector('#simulation-reference')?.options.length===10")
+                await page.locator('#simulation-reference').select_option(index=1)
+                await page.locator('#simulation-add-reference').click()
+                await page.wait_for_function(
+                    "document.querySelectorAll('#vehicle-compare-options input').length===4")
+                assert await page.locator('#vehicle-compare-options').get_by_text('Temporaire').count() >= 1
+                await page.locator('#simulation-create-vehicle').click()
+                await page.locator('#guest-vehicle-modal').wait_for(state='visible')
+                await page.locator('#guest-vehicle-form input[name="label"]').fill('Autocar visiteur supplémentaire')
+                await page.locator('#guest-vehicle-form input[name="manufacturer"]').fill('Constructeur essai')
+                await page.locator('#guest-vehicle-form input[name="model"]').fill('Modèle essai')
+                await page.locator('#guest-vehicle-form input[name="consumption_per_km"]').fill('0.25')
+                await page.locator('#guest-vehicle-form input[name="usable_capacity"]').fill('300')
+                await page.locator('#guest-vehicle-form button[type="submit"]').click()
+                await page.locator('#guest-vehicle-modal').wait_for(state='hidden')
+                await page.wait_for_function(
+                    "document.querySelectorAll('#vehicle-compare-options input').length===5")
 
                 await page.locator('[data-view="vehicles"]').click()
                 await page.wait_for_function("document.querySelectorAll('#reference-library .reference-card').length===9")

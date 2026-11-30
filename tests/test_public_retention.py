@@ -1,4 +1,4 @@
-"""Fixed 20-minute public workspaces; permanent admin records never purged."""
+"""Sliding 20-minute idle guest workspaces; admin records remain permanent."""
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 import sqlite3
@@ -36,9 +36,9 @@ def test_guest_deleted_everywhere_without_touching_admin(tmp_path):
     temporary = _records(db, guest)
     permanent = _records(db, admin)
     with db.session() as con:
-        con.execute("UPDATE users SET created_at=? WHERE id=?",
-                    ((datetime.now(timezone.utc) - timedelta(minutes=21)).isoformat(), guest))
-    assert db.actor_for_token(token) is None  # immediate authorization expiry
+        con.execute("UPDATE session_tokens SET expires_at=? WHERE user_id=?",
+                    ((datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat(), guest))
+    assert db.actor_for_token(token) is None  # immediate idle authorization expiry
     assert db.actor_for_token(active_token) is not None
     assert db.cleanup_expired_guests() == 1
     assert db.cleanup_expired_guests() == 0  # idempotent
@@ -62,7 +62,7 @@ def test_guest_deleted_everywhere_without_touching_admin(tmp_path):
             con.execute("DELETE FROM simulation_runs WHERE id=?", (permanent[2],))
 
 
-def test_refresh_does_not_extend_guest_and_old_database_is_cleaned(tmp_path):
+def test_refresh_renews_guest_and_old_database_is_cleaned(tmp_path):
     dbpath = tmp_path / "upgrade.sqlite"
     app = create_app(dbpath)
     client = TestClient(app)
@@ -72,20 +72,19 @@ def test_refresh_does_not_extend_guest_and_old_database_is_cleaned(tmp_path):
     assert "Max-Age=1200" in first.headers["set-cookie"]
     actor = client.get("/auth/me").json()
     with app.state.db.session() as con:
-        con.execute("UPDATE users SET created_at=? WHERE id=?",
-                    ((datetime.now(timezone.utc) - timedelta(minutes=10)).isoformat(),
+        con.execute("UPDATE session_tokens SET expires_at=? WHERE user_id=?",
+                    ((datetime.now(timezone.utc) + timedelta(minutes=10)).isoformat(),
                      actor["id"]))
     again = client.post("/public/session")
     assert again.status_code == 200
-    assert 500 <= again.json()["expires_in_seconds"] <= 610
+    assert again.json()["expires_in_seconds"] == 1200
     assert client.get("/auth/me").json()["id"] == actor["id"]
     with app.state.db.session() as con:
         con.execute("UPDATE users SET created_at=? WHERE id=?",
                     ((datetime.now(timezone.utc) - timedelta(minutes=21)).isoformat(),
                      actor["id"]))
-        # An existing older version could have a session token lasting 8 hours.
         con.execute("UPDATE session_tokens SET expires_at=? WHERE user_id=?",
-                    ((datetime.now(timezone.utc) + timedelta(hours=8)).isoformat(),
+                    ((datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat(),
                      actor["id"]))
     assert client.get("/auth/me").status_code == 401
     renewed = client.post("/public/session")

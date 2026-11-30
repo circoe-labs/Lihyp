@@ -149,7 +149,7 @@ def create_app(db_path: str | Path | None = None, *, geocoder=None, routing_prov
         if authorization and not bearer:
             raise HTTPException(status_code=401, detail="Jeton d'accès invalide")
         token = bearer if bearer is not None else request.cookies.get("simco2_guest", "")
-        user = db.actor_for_token(token)
+        user = db.actor_for_token(token, renew_guest=(bearer is None))
         if not user or (bearer is None and not user["username"].startswith("guest_")):
             raise HTTPException(status_code=401, detail="Session expirée : actualisez la page")
         return user
@@ -176,14 +176,18 @@ def create_app(db_path: str | Path | None = None, *, geocoder=None, routing_prov
 
     @app.post("/public/session")
     def public_session(request: Request, response: Response, db: Db):
-        # A guest's first visit starts a fixed 20-minute interval: refresh
-        # never renews it. Expired workspaces are removed before a new one.
+        # A page refresh or explicit user-activity ping renews the idle timer.
+        # Passive time alone does not extend the visitor's session.
         db.cleanup_expired_guests()
-        existing = db.actor_for_token(request.cookies.get("simco2_guest", ""))
+        existing = db.actor_for_token(request.cookies.get("simco2_guest", ""),
+                                      renew_guest=True)
         if existing and existing["username"].startswith("guest_"):
-            expires = datetime.fromisoformat(existing["created_at"]) + PUBLIC_SESSION_TTL
-            remaining = max(1, ceil((expires - datetime.now(timezone.utc)).total_seconds()))
-            return {"mode": "public", "expires_in_seconds": remaining}
+            response.set_cookie("simco2_guest", request.cookies["simco2_guest"],
+                                httponly=True, samesite="lax",
+                                secure=request.url.scheme == "https",
+                                max_age=int(PUBLIC_SESSION_TTL.total_seconds()), path="/")
+            return {"mode": "public",
+                    "expires_in_seconds": int(PUBLIC_SESSION_TTL.total_seconds())}
         client_key = public_client_key(request)
         db.consume_public_quota(
             client_key, "new_session",
@@ -248,7 +252,13 @@ def create_app(db_path: str | Path | None = None, *, geocoder=None, routing_prov
 
     @app.get("/vehicles")
     def vehicles(actor: Actor, db: Db):
-        return db.list_vehicles()
+        return db.list_vehicles(actor["id"])
+
+    @app.post("/public/vehicles", status_code=201)
+    def create_public_vehicle(data: VehicleInput, actor: Actor, db: Db):
+        if not actor["username"].startswith("guest_"):
+            raise HTTPException(status_code=403, detail="Véhicule temporaire réservé aux visiteurs")
+        return db.create_temporary_vehicle(data.model_dump(mode="json"), actor["id"])
 
     @app.post("/vehicles", status_code=201)
     def add_vehicle(data: VehicleInput, actor: Actor, db: Db, request: Request):
@@ -262,11 +272,11 @@ def create_app(db_path: str | Path | None = None, *, geocoder=None, routing_prov
 
     @app.get("/vehicles/{vehicle_key}/versions")
     def vehicle_history(vehicle_key: str, actor: Actor, db: Db):
-        return db.vehicle_history(vehicle_key)
+        return db.vehicle_history(vehicle_key, actor["id"])
 
     @app.get("/vehicles/versions/{version_id}")
     def get_vehicle_version(version_id: str, actor: Actor, db: Db):
-        return db.get_vehicle(version_id)
+        return db.get_vehicle(version_id, actor["id"])
 
     @app.get("/stations")
     def stations(actor: Actor, db: Db):
@@ -282,8 +292,8 @@ def create_app(db_path: str | Path | None = None, *, geocoder=None, routing_prov
         assert_local_operator(actor, request)
         return db.append_station(data.model_dump(mode="json"), actor["id"], station_key)
 
-    def check_references(data: ScenarioInput, db: Database):
-        vehicle = db.get_vehicle(data.vehicle_version_id)["payload"]
+    def check_references(data: ScenarioInput, db: Database, actor_id: str):
+        vehicle = db.get_vehicle(data.vehicle_version_id, actor_id)["payload"]
         energy = db.get_energy(data.energy_version_id)["payload"]
         if (vehicle["energy_code"] != energy["energy_code"] or
             vehicle["unit"] != energy["unit"] or energy["country_iso"] != data.country_iso):
@@ -303,7 +313,7 @@ def create_app(db_path: str | Path | None = None, *, geocoder=None, routing_prov
 
     @app.post("/scenarios", status_code=201)
     def add_scenario(data: ScenarioInput, actor: Actor, db: Db):
-        check_references(data, db)
+        check_references(data, db, actor['id'])
         return db.create_scenario(scenario_payload(data, actor, db), actor["id"])
 
     @app.get("/scenarios/{scenario_id}")
@@ -312,7 +322,7 @@ def create_app(db_path: str | Path | None = None, *, geocoder=None, routing_prov
 
     @app.post("/scenarios/{scenario_id}/revisions", status_code=201)
     def scenario_revision(scenario_id: str, data: ScenarioInput, actor: Actor, db: Db):
-        check_references(data, db)
+        check_references(data, db, actor['id'])
         return db.append_scenario_revision(scenario_id, scenario_payload(data, actor, db), actor["id"])
 
     @app.get("/runs")
@@ -323,7 +333,7 @@ def create_app(db_path: str | Path | None = None, *, geocoder=None, routing_prov
     def add_run(data: RunInput, actor: Actor, db: Db):
         scenario_rev = db.get_scenario_revision(data.scenario_revision_id, actor["id"])
         scenario = scenario_rev["payload"]
-        vehicle_ver = db.get_vehicle(scenario["vehicle_version_id"])
+        vehicle_ver = db.get_vehicle(scenario["vehicle_version_id"], actor["id"])
         energy_ver = db.get_energy(scenario["energy_version_id"])
         snapshot = {
             "scenario_revision_id": scenario_rev["id"],
@@ -384,7 +394,7 @@ def create_app(db_path: str | Path | None = None, *, geocoder=None, routing_prov
         if day_station:
             day_station["quality"] = "user_selected_unverified"
             day_station["station_operational_and_bus_access_verified"] = False
-            selected_energy_codes = {db.get_vehicle(v)["payload"]["energy_code"]
+            selected_energy_codes = {db.get_vehicle(v, actor["id"])["payload"]["energy_code"]
                                      for v in data.vehicle_version_ids}
             if not selected_energy_codes.intersection(day_station["energy_codes"]):
                 raise DomainError("station_energy_incompatible",
@@ -411,7 +421,7 @@ def create_app(db_path: str | Path | None = None, *, geocoder=None, routing_prov
                         "duration_s": str(result.duration_s), "provider": result.provider,
                         "profile": result.profile, "valid_at": result.valid_at,
                         "restrictions": list(result.restrictions)}
-            if any(data.passengers > db.get_vehicle(v)["payload"]["seats"]
+            if any(data.passengers > db.get_vehicle(v, actor["id"])["payload"]["seats"]
                    for v in data.vehicle_version_ids):
                 start_coordinates, end_coordinates = origins
                 day_legs["reverse"] = frozen_leg(end_coordinates, start_coordinates, "retour a vide")
@@ -423,7 +433,7 @@ def create_app(db_path: str | Path | None = None, *, geocoder=None, routing_prov
                 if day_station_policy == "automatic":
                     needed = set()
                     for vehicle_id in data.vehicle_version_ids:
-                        v = db.get_vehicle(vehicle_id)["payload"]
+                        v = db.get_vehicle(vehicle_id, actor["id"])["payload"]
                         code = v["energy_code"]
                         flow = {"DIESEL": data.diesel_flow_l_per_min,
                                 "H2": data.hydrogen_flow_kg_per_min}.get(code, "0")
@@ -454,7 +464,7 @@ def create_app(db_path: str | Path | None = None, *, geocoder=None, routing_prov
                             "Aucun débit de plein renseigné ou aucun second trajet : recherche de stations inutile.")
         entries = []
         for version_id in data.vehicle_version_ids:
-            vehicle = db.get_vehicle(version_id)
+            vehicle = db.get_vehicle(version_id, actor["id"])
             payload = vehicle["payload"]
             energy = energies.get(payload["energy_code"])
             if energy is None:
@@ -470,7 +480,7 @@ def create_app(db_path: str | Path | None = None, *, geocoder=None, routing_prov
                 "infrastructure_daily_eur": data.infrastructure_daily_eur,
                 "vehicle_version_id": version_id, "energy_version_id": energy["id"],
             })
-            check_references(scenario, db)
+            check_references(scenario, db, actor['id'])
             scenario_doc = scenario.model_dump(mode="json", exclude={"route_quote_id"})
             scenario_doc["route"] = quote
             if data.day_plan:

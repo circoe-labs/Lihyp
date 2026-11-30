@@ -429,3 +429,18 @@
 .station-hover-tooltip .station-hover-meta{font-size:11px;color:#587280;line-height:1.35;display:block}
 /* At desktop widths keep the reference-library cards in three columns, as in the reviewed mockup. */
 @media(min-width:1450px){.ux-vehicle-browser .reference-grid,.ux-vehicle-browser #vehicle-table.solution-list{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* Public per-session vehicles: compact selection rather than another long column. */
+.ux-guest-pick{border:1px solid #cfdee3;border-radius:10px;padding:12px;background:#f7fafb;display:grid;gap:8px;min-width:0}
+.ux-guest-pick>label{font-weight:750;font-size:12px}
+.ux-guest-pick select{width:100%;min-width:0;border:1px solid #c5d6dd;border-radius:7px;padding:10px;background:#fff;color:var(--ink)}
+.ux-guest-pick-actions{display:flex;flex-wrap:wrap;gap:8px}
+.ux-guest-pick-actions .button{flex:1;min-width:125px;white-space:normal}
+.ux-guest-pick .small{margin:0}
+.guest-vehicle-modal{width:min(650px,calc(100vw - 24px));max-height:88vh;overflow-y:auto;padding:22px;border:1px solid #ccdde4;border-radius:14px;box-shadow:0 12px 55px #16354844;background:#fff;color:var(--ink)}
+.guest-vehicle-modal::backdrop{background:#152c3b9c}
+.ux-guest-modal-header{display:flex;align-items:start;justify-content:space-between;gap:10px;margin-bottom:16px}
+.ux-guest-modal-header h3{margin:0 0 5px}
+.ux-guest-modal-header p{margin:0}
+.guest-vehicle-modal .form-grid{margin:0}
+@media(max-width:530px){.guest-vehicle-modal{padding:14px}.ux-guest-modal-header{flex-direction:column}.ux-guest-pick-actions{flex-direction:column}}

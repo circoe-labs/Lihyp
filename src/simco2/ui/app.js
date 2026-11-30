@@ -7,6 +7,13 @@
   const text = (value) => String(value ?? '');
   const dictionary = {
     fr: {
+      guestReferenceLabel:'Choisir un modèle du référentiel', guestUseReference:'Ajouter à ma comparaison',
+      guestCreateVehicle:'Créer mon véhicule',guestVehicleHint:'Les modèles partagés sont disponibles à tous. Vos véhicules sont privés et temporaires (20 minutes sans activité).',
+      guestModalHint:'Cette fiche est visible uniquement dans votre session et ne modifie pas le catalogue commun.',
+      guestCancel:'Annuler',guestSaveVehicle:'Ajouter à la comparaison',
+      guestReferencePrompt:'Sélectionner un modèle',guestCreated:'Véhicule ajouté à la comparaison.',
+      guestSelectRef:'Choisissez un modèle dans la liste.', guestMissingEnergy:'Cette énergie n’a pas encore de prix national configuré par l’administrateur. Le modèle reste visible, mais la comparaison est indisponible.',
+      guestNoneRegistered:'Aucun véhicule partagé enregistré. Choisissez un modèle ci-dessus ou créez le vôtre.',
       uxPlanningTitle:"Hypothèses d'exploitation", uxManageVehicles:'Gérer les véhicules',
       uxMapTitle:'Carte et itinéraire', uxDistance:'Distance', uxTravelTime:'Temps de route',
       uxStation:'Station retenue', uxDetour:'Trajet via station', uxCourses:'Courses réalisées (solution étudiée)',
@@ -173,6 +180,13 @@
       profileCar:'Voiture / démo',
     },
     en: {
+      guestReferenceLabel:'Choose a catalogue model',guestUseReference:'Add to my comparison',
+      guestCreateVehicle:'Create my vehicle',guestVehicleHint:'Shared vehicles are available to everyone. Your vehicles are private and temporary (20 minutes of inactivity).',
+      guestModalHint:'This vehicle is visible only in your session and does not change the shared catalogue.',
+      guestCancel:'Cancel',guestSaveVehicle:'Add to comparison',
+      guestReferencePrompt:'Select a model',guestCreated:'Vehicle added to your comparison.',
+      guestSelectRef:'Choose a model from the list.',guestMissingEnergy:'An administrator has not configured a national energy price. The vehicle remains visible but cannot be compared.',
+      guestNoneRegistered:'No shared vehicle registered. Select a model above or create your own.',
       uxPlanningTitle:'Operating assumptions', uxManageVehicles:'Manage vehicles',
       uxMapTitle:'Map and route', uxDistance:'Distance', uxTravelTime:'Travel time',
       uxStation:'Selected station', uxDetour:'Route via station', uxCourses:'Passenger trips (evaluated solution)',
@@ -437,7 +451,7 @@
     $('page-title').textContent = t({scenarios:'navSimulations',stations:'navStations',vehicles:'navVehicles',energy:'navEnergy',routing:'navRouting'}[active?.dataset.view] || 'navSimulations');
     renderEnergies();
     if (energyEditingCode) $('energy-editor-title').textContent=t('editEnergy');
-    renderVehicles(); renderReferenceLibrary(); renderScenarios(); renderRuns(); renderStations();
+    renderVehicles(); renderReferenceLibrary(); renderSimulationReferencePicker(); renderScenarios(); renderRuns(); renderStations();
     fillScenarioSelects();
     if (currentRoute) renderRouteSummary(currentRoute);
     if (currentRun) showResult(currentRun, false);
@@ -516,6 +530,7 @@
       const [e,v,s,r,custom] = await Promise.all([
         api('/energies'),api('/vehicles'),api('/scenarios'),api('/runs'),api('/stations')]);
       [energies,vehicles,scenarios,runs,customStations] = [e,v,s,r,custom];
+      if (!referenceEntries.length) await loadReferenceLibrary();
       updateVehicleFilters(); fillScenarioSelects(); show('scenarios'); applyLanguage();
       try {
         if (sessionStorage.getItem('simco2_guest_expired') === '1') {
@@ -671,6 +686,84 @@
       quality:'unverified',
     };
   }
+  function renderSimulationReferencePicker() {
+    const select=$('simulation-reference'); if(!select)return;
+    const previous=select.value;
+    select.innerHTML='<option value="">'+esc(t('guestReferencePrompt'))+'</option>'+
+      referenceEntries.map(e=>'<option value="'+esc(e.id)+'">'+esc(e.label)+' · '+esc(energyName(e.energy_code))+'</option>').join('');
+    if(referenceEntries.some(e=>e.id===previous))select.value=previous;
+  }
+  function guestFeedback(msg,isError=false) {
+    const node=$('guest-vehicle-feedback');
+    node.classList.toggle('hidden',!msg);
+    node.classList.toggle('error',isError);
+    node.textContent=msg||'';
+  }
+  async function saveSimulationVehicle(payload) {
+    const v=await api(operator?'/vehicles':'/public/vehicles',
+      {method:'POST',body:JSON.stringify(payload)});
+    selectedVehicleIds.add(v.id);
+    // Keep auto-selection from overruling the visitor's explicit selection.
+    comparisonSelectionInitialized=true;
+    await loadVehicles();
+    guestFeedback(t('guestCreated'));
+    if(!energies.some(e=>e.payload.energy_code===v.payload.energy_code))
+      guestFeedback(t('guestMissingEnergy'),true);
+    return v;
+  }
+  async function useSimulationReference(refId) {
+    const e=referenceEntries.find(x=>x.id===refId);
+    if(!e){guestFeedback(t('guestSelectRef'),true);return;}
+    const previous=vehicles.find(v=>(v.payload?.source||'').includes('[LIHYP-REF:'+e.id+']'));
+    if(previous){
+      selectedVehicleIds.add(previous.id);comparisonSelectionInitialized=true;
+      fillScenarioSelects();guestFeedback(t('guestCreated'));return;
+    }
+    await saveSimulationVehicle(referenceVehiclePayload(e));
+  }
+  $('simulation-add-reference').addEventListener('click',async event=>{
+    const button=event.currentTarget;button.disabled=true;
+    try{await useSimulationReference($('simulation-reference').value);}
+    catch(error){guestFeedback(error.message,true);}
+    finally{button.disabled=false;}
+  });
+  const guestModal=$('guest-vehicle-modal');
+  $('simulation-create-vehicle').addEventListener('click',()=>{
+    $('guest-form-error').classList.add('hidden');
+    guestModal.showModal();
+  });
+  $('guest-modal-close').addEventListener('click',()=>guestModal.close());
+  $('guest-vehicle-form').addEventListener('submit',async event=>{
+    event.preventDefault();
+    const form=event.currentTarget;
+    const d=dataOf(form);
+    d.seats=Number(d.seats); d.life_years=Number(d.life_years||10);
+    d.unit={DIESEL:'L',ELECTRIC:'kWh',H2:'kg',BIOGNV:'kg'}[d.energy_code];
+    d.kind='bus';d.quality='unverified';
+    const button=form.querySelector('button[type="submit"]');
+    button.disabled=true;
+    try{
+      await saveSimulationVehicle(d);
+      guestModal.close();form.reset();
+    }catch(error){
+      $('guest-form-error').textContent=error.message;
+      $('guest-form-error').classList.remove('hidden');
+    }finally{button.disabled=false;}
+  });
+  // A deliberately initiated action renews the public idle timer, unlike
+  // a background polling interval that would prevent cleanup indefinitely.
+  let lastPublicPing=Date.now();
+  function trackPublicActivity(){
+    if(token || operator)return;
+    const now=Date.now();if(now-lastPublicPing<60000)return;
+    lastPublicPing=now;
+    api('/public/session',{method:'POST'}).then(session=>{
+      schedulePublicExpiry(session.expires_in_seconds);
+    }).catch(()=>{});
+  }
+  for(const name of ['pointerdown','keydown','input','wheel','touchstart'])
+    document.addEventListener(name,trackPublicActivity,{passive:true});
+
   async function addReference(e) {
     if (!operator) {show('routing');return false;}
     if (referenceExists(e)) return false;
@@ -748,7 +841,7 @@
           <div><dt>${esc(t('capacity'))}</dt><dd>${esc(e.usable_capacity)} ${esc(e.unit)}</dd></div>
           <div><dt>${esc(t('uxRange'))}</dt><dd>${Number.isFinite(range)&&range>0?esc(number(range,0))+' km':'—'}</dd></div></dl>
         <div class="ux-reference-actions"><button type="button" class="button outline" data-view-reference="${esc(e.id)}">${esc(t('uxViewDetails'))}</button>
-        ${operator?`<button type="button" class="button primary" data-add-reference="${esc(e.id)}" ${referenceExists(e)?'disabled':''}>${esc(t(referenceExists(e)?'referenceAdded':'referenceAdd'))}</button>`:''}</div>
+        ${operator?`<button type="button" class="button primary" data-add-reference="${esc(e.id)}" ${referenceExists(e)?'disabled':''}>${esc(t(referenceExists(e)?'referenceAdded':'referenceAdd'))}</button>`:`<button type="button" class="button primary" data-guest-add-reference="${esc(e.id)}">${esc(t('guestUseReference'))}</button>`}</div>
       </article>`;
     }).join(''):`<p class="ux-no-vehicles">${esc(t('uxNoVehicleMatches'))}</p>`;
     const benchmark=$('ux-cost-benchmarks');
@@ -765,6 +858,12 @@
     node.querySelectorAll('[data-view-reference]').forEach(b=>b.addEventListener('click',()=>{
       const e=referenceEntries.find(e=>e.id===b.dataset.viewReference);if(!e)return;
       if(operator)prefillReference(e);else selectVehiclePreview(e,true);
+    }));
+    node.querySelectorAll('[data-guest-add-reference]').forEach(b=>b.addEventListener('click',async()=>{
+      b.disabled=true;
+      try{await useSimulationReference(b.dataset.guestAddReference);show('scenarios');}
+      catch(error){guestFeedback(error.message,true);}
+      finally{b.disabled=false;}
     }));
     node.querySelectorAll('[data-add-reference]').forEach(b=>b.addEventListener('click',async()=>{
       const e=referenceEntries.find(e=>e.id===b.dataset.addReference);if(!e)return;
@@ -799,7 +898,7 @@
       if(!response.ok) throw new Error(String(response.status));
       const data=await response.json();
       referenceEntries=Array.isArray(data.entries)?data.entries:[];
-      updateVehicleFilters(); renderReferenceLibrary();
+      updateVehicleFilters(); renderReferenceLibrary(); renderSimulationReferencePicker();
     } catch(_) { $('reference-library').textContent=t('loadError'); }
   }
   function solutionCard(p, vehicle) {
@@ -904,18 +1003,22 @@
     list.innerHTML = vehicles.map(v => {
       const e = energies.find(e => e.payload.energy_code === v.payload.energy_code);
       const missing = !e;
+      const scope = v.scope === 'temporary' ? (language==='fr'?' · Temporaire':' · Temporary')
+        : (language==='fr'?' · Référentiel':' · Shared');
       return `<label class="compare-option${missing ? ' compare-option-unavailable' : ''}">
         <input type="checkbox" class="compare-vehicle-checkbox" value="${esc(v.id)}" ${selectedVehicleIds.has(v.id)?'checked':''} ${missing?'disabled':''} />
-        <span><strong>${esc(v.payload.label)}</strong><small>${esc(v.payload.seats)} ${esc(t('seatsShort'))} · ${esc(t(({DIESEL:'diesel',ELECTRIC:'electric',H2:'hydrogen',BIOGNV:'biognv'})[v.payload.energy_code] || 'energy'))} · ${missing?esc(t('missingEnergyOption')):esc(e.payload.price_per_unit)+' EUR/'+esc(e.payload.unit)}</small></span>
+        <span><strong>${esc(v.payload.label)}</strong><small>${esc(scope)} · ${esc(v.payload.seats)} ${esc(t('seatsShort'))} · ${esc(t(({DIESEL:'diesel',ELECTRIC:'electric',H2:'hydrogen',BIOGNV:'biognv'})[v.payload.energy_code] || 'energy'))} · ${missing?esc(t('missingEnergyOption')):esc(e.payload.price_per_unit)+' EUR/'+esc(e.payload.unit)}</small></span>
       </label>`;
-    }).join('') || `<p class="empty-state">${esc(t('selectVehicle'))}</p>`;
+    }).join('') || `<p class="empty-state">${esc(t('guestNoneRegistered'))}</p>`;
     list.querySelectorAll('.compare-vehicle-checkbox').forEach(el => el.addEventListener('change', () => {
       if (el.checked) selectedVehicleIds.add(el.value); else selectedVehicleIds.delete(el.value);
     }));
     const eligible = vehicles.filter(v => energies.some(e => e.payload.energy_code === v.payload.energy_code));
     const needed = eligible.length < 2;
     $('catalogue-notice').classList.toggle('hidden', !needed);
-    if (needed) $('catalogue-notice').innerHTML = `${esc(t('configureCatalogs'))} <button type="button" class="table-action" data-goto="energy">${esc(t('configureEnergy'))}</button> · <button type="button" class="table-action" data-goto="vehicles">${esc(t('configureVehicle'))}</button>`;
+    if (needed) $('catalogue-notice').innerHTML = energies.length
+      ? (language==='fr'?'Sélectionnez deux véhicules du référentiel ou créez des véhicules temporaires ci-dessus.':'Select two shared or temporary vehicles above.')
+      : (language==='fr'?'Aucune énergie nationale n’est configurée. L’administrateur doit renseigner les tarifs et les facteurs CO₂ dans « Énergies par pays » avant de comparer.':'No national energy is configured. An administrator must configure tariffs and CO₂ factors before a comparison.');
     if (needed && !$('comparison-results').classList.contains('hidden')) return;
     if (needed) compareNotice(t('compareNeedCatalog'));
   }

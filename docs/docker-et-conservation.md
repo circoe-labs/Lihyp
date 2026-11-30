@@ -14,7 +14,7 @@ Prérequis : Docker Desktop (Windows) avec Docker Compose, ou Docker Engine + Co
 
 Depuis le dossier du dépôt :
 ```powershell
-docker compose up -d --build
+docker compose -f compose.yaml -f compose.local.yaml up -d --build
 docker compose ps
 ```
 Ouvrir http://127.0.0.1:8000. Pour les journaux : `docker compose logs -f app`. Pour arrêter sans perdre les données : `docker compose down`.
@@ -31,14 +31,24 @@ docker compose run --rm app python -m simco2.cli set-password --username admin
 ```
 Aucun mot de passe n'est livré avec l'image. Le mot de passe est demandé dans le terminal.
 
-**Connexion admin dans Docker Desktop en local :** le port Docker est lié à
-`127.0.0.1`, mais Docker peut transmettre les requêtes depuis une adresse
-privée de passerelle. Dans ce cas, l'authentification HTTP est volontairement
-refusée. Pour une utilisation **strictement locale**, créer un fichier
-`.env` contenant `SIMCO2_DOCKER_LOCAL_HTTP_ADMIN=1`, puis redémarrer
-`docker compose up -d`. **Supprimer cette option et utiliser HTTPS avant
-toute publication en ligne.** Ne jamais l'activer lorsque le conteneur est
-accessible via un proxy ou un réseau non fiable.
+**Connexion admin dans Docker Desktop en local :** utiliser le fichier
+`compose.local.yaml` avec la configuration principale. Le port reste lié à
+`127.0.0.1` et l'exception HTTP permet les connexions provenant de la
+passerelle privée Docker. Pour corriger une installation déjà démarrée :
+
+```powershell
+docker compose -f compose.yaml -f compose.local.yaml up -d --build
+```
+
+Ouvrir http://127.0.0.1:8000 et utiliser l'identifiant `admin` avec le mot
+de passe existant. Aucun compte ni volume n'est recréé par cette modification.
+Le compte doit avoir été créé au préalable.
+
+**En production**, utiliser uniquement `compose.yaml`, sans
+`compose.local.yaml`, avec `SIMCO2_DOCKER_LOCAL_HTTP_ADMIN=0` et HTTPS.
+Ne jamais utiliser la configuration locale derrière un proxy ou sur un réseau
+non fiable. Supprimer également toute ancienne activation dans le fichier
+`.env` avant publication.
 
 ## Avant la publication Internet
 Cette configuration est une **base de conteneurisation**, pas une mise en production complète.

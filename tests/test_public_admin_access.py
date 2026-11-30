@@ -72,3 +72,30 @@ def test_public_throttle_is_enforced(tmp_path):
     with pytest.raises(DomainError) as info:
         db.consume_public_quota('127.0.0.1','route',2)
     assert info.value.code=='too_many_attempts'
+
+
+def test_docker_admin_http_is_explicit_and_local_only(tmp_path, monkeypatch):
+    app = create_app(tmp_path / 'docker-admin.sqlite')
+    password = 'a-very-long-administrator-password'
+    app.state.db.create_user('admin', password)
+    credentials = {'username': 'admin', 'password': password}
+    local = TestClient(app, base_url='http://localhost:8000',
+                       client=('172.17.0.1', 12345))
+    remote = TestClient(app, base_url='http://example.org',
+                        client=('172.17.0.1', 12345))
+    external = TestClient(app, base_url='http://localhost:8000',
+                          client=('8.8.8.8', 12345))
+    monkeypatch.setenv('SIMCO2_DOCKER_LOCAL_HTTP_ADMIN', '0')
+    assert local.post('/auth/login', json=credentials).status_code == 403
+    monkeypatch.setenv('SIMCO2_DOCKER_LOCAL_HTTP_ADMIN', '1')
+    response = local.post('/auth/login', json=credentials)
+    assert response.status_code == 200
+    assert local.get('/routing/config', headers={
+        'Authorization': 'Bearer ' + response.json()['access_token']
+    }).status_code == 200
+    assert remote.post('/auth/login', json=credentials).status_code == 403
+    assert external.post('/auth/login', json=credentials).status_code == 403
+    monkeypatch.setenv('SIMCO2_DOCKER_LOCAL_HTTP_ADMIN', '0')
+    https = TestClient(app, base_url='https://example.org',
+                       client=('8.8.8.8', 12345))
+    assert https.post('/auth/login', json=credentials).status_code == 200

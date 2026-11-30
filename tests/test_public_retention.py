@@ -1,4 +1,4 @@
-"""Fixed 20-minute public workspaces; permanent admin records never purged."""
+"""Sliding 20-minute idle guest workspaces; admin records remain permanent."""
 from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 import sqlite3
@@ -62,7 +62,7 @@ def test_guest_deleted_everywhere_without_touching_admin(tmp_path):
             con.execute("DELETE FROM simulation_runs WHERE id=?", (permanent[2],))
 
 
-def test_refresh_does_not_extend_guest_and_old_database_is_cleaned(tmp_path):
+def test_refresh_renews_guest_and_old_database_is_cleaned(tmp_path):
     dbpath = tmp_path / "upgrade.sqlite"
     app = create_app(dbpath)
     client = TestClient(app)

@@ -1,9 +1,9 @@
 # Lihyp : Docker et conservation des simulations
 
 ## Politique de conservation
-- Chaque visiteur public reçoit un espace personnel (cookie HttpOnly, SameSite=Lax).
-- L'espace dure **20 minutes après son ouverture**, quelle que soit l'activité. Actualiser le navigateur ne prolonge pas ce délai.
-- Un balayage serveur toutes les **30 secondes** supprime définitivement : utilisateurs invités expirés, jetons, devis d'itinéraires, scénarios et révisions, exécutions, comparaisons et membres, journaux d'audit associés.
+- Chaque visiteur public reçoit un espace personnel (cookie HttpOnly, SameSite=Lax). Les véhicules du catalogue administrateur sont partagés ; les fiches créées par un visiteur restent privées.
+- L'espace expire **après 20 minutes sans activité**. Une action sur l'interface, le rechargement du navigateur ou un calcul autorisé renouvellent ce délai. Un onglet inactif ne prolonge pas sa session.
+- Un balayage serveur toutes les **30 secondes** supprime définitivement : utilisateurs invités expirés, jetons, véhicules privés, devis d'itinéraires, scénarios et révisions, exécutions, comparaisons et membres, journaux d'audit associés.
 - L'accès API est refusé immédiatement dès la fin des 20 minutes, même entre deux balayages. Une page encore ouverte se recharge après expiration et repart sur une nouvelle session publique.
 - Les simulations créées **pendant une authentification administrateur** restent enregistrées. Une connexion administrateur ultérieure ne transforme pas les simulations invitées précédentes en historiques permanents.
 - Les référentiels partagés (énergies, véhicules, stations) restent permanents.

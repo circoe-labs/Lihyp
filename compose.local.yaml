@@ -1,0 +1,5 @@
+# Local development only. Never include this override in a public deployment.
+services:
+  app:
+    environment:
+      SIMCO2_DOCKER_LOCAL_HTTP_ADMIN: "1"

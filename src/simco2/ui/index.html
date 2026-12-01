@@ -20,7 +20,7 @@
   <div id="login" class="login-screen hidden">
     <div class="login-card">
       <div class="brand-icon">S<span>²</span></div>
-      <div class="eyebrow" data-i18n="loginKicker">SIMULATEUR DE TRANSPORT · PROTOTYPE</div>
+      <div class="eyebrow" data-i18n="loginKicker">SIMULATEUR DE TRANSPORT</div>
       <h1>SimCO₂</h1>
       <p data-i18n="loginIntro">Estimez le coût et les émissions d'une ligne de transport avec un itinéraire calculé.</p>
       <form id="login-form">
@@ -53,7 +53,7 @@
     <main class="main">
       <header class="topbar">
         <div><span class="topbar-kicker" data-i18n="topKicker">SIMULATION DE TRANSPORT</span><h1 id="page-title" data-i18n="navSimulations">Simulations</h1></div>
-        <div class="topbar-actions"><span class="status-dot"></span><span data-i18n="localPrototype">Prototype</span></div>
+        
       </header>
       <div class="workspace">
         <div id="feedback" class="feedback hidden" role="status" aria-live="polite"></div>
@@ -96,7 +96,7 @@
 <div class="wide day-planner-settings">
                   <label class="day-plan-toggle"><input type="checkbox" name="day_plan" id="day-plan-enabled" checked /> <span data-i18n="dayPlanToggle">Planifier les rotations et les pleins</span></label>
                   <p class="small muted" data-i18n="dayPlanNotice">Calcule les trajets retour à vide et les arrêts éventuels. Fin de plage = fin du dernier trajet. Aucune attente à la station.</p>
-                  <div id="day-plan-details" class="day-plan-details">
+                  <div id="day-plan-details" class="day-plan-details"><label><input type="checkbox" id="day-final-return" checked /> <span data-i18n="dayFinalReturn">Retour final à vide</span></label>
                     <label class="wide"><span data-i18n="stationPolicy">Politique de ravitaillement</span>
                       <select id="station-policy" name="station_policy">
                         <option value="automatic" selected data-i18n="stationAuto">Automatique : rechercher une station compatible si nécessaire</option>
@@ -184,6 +184,9 @@
               <label class="station-filter-chip"><input type="checkbox" id="station-filter-petrol" checked /><span data-i18n="petrolBadge">Essence</span> <strong id="station-count-petrol">(0)</strong></label>
               <label class="station-filter-chip"><input type="checkbox" id="station-filter-diesel" checked /><span data-i18n="dieselBadge">Gazole</span> <strong id="station-count-diesel">(0)</strong></label>
               <label class="station-filter-chip"><input type="checkbox" id="station-filter-manual" checked /><span data-i18n="manualBadge">Manuelle</span> <strong id="station-count-manual">(0)</strong></label>
+              <label class="station-filter-chip"><input type="checkbox" id="station-filter-gnl" checked /><span data-i18n="gnlStationBadge">GNL</span> <strong id="station-count-gnl">(0)</strong></label>
+              <label class="station-filter-chip"><input type="checkbox" id="station-filter-gnc" checked /><span data-i18n="gncStationBadge">GNC</span> <strong id="station-count-gnc">(0)</strong></label>
+              <label class="station-filter-chip"><input type="checkbox" id="station-filter-electric" checked /><span data-i18n="electricStationBadge">ELECTRIC</span> <strong id="station-count-electric">(0)</strong></label>
               <span class="small muted" id="station-counter" aria-live="polite"></span>
             </div>
             <div class="station-explorer-grid">
@@ -207,7 +210,7 @@
             <label><span data-i18n="longitude">Longitude</span><input name="longitude" type="number" step="any" required /></label>
             <label><span data-i18n="latitude">Latitude</span><input name="latitude" type="number" step="any" required /></label>
             <label><span data-i18n="access">Accès</span><select name="access"><option value="public" data-i18n="publicDeclared">Public (déclaré)</option><option value="private" data-i18n="private">Privé</option><option value="restricted" data-i18n="restricted">Restreint</option></select></label>
-            <label><span data-i18n="energy">Énergie</span><select name="energy_code"><option>DIESEL</option><option>ELECTRIC</option><option>H2</option><option>BIOGNV</option></select></label>
+            <label><span data-i18n="energy">Énergie</span><select name="energy_code"><option>DIESEL</option><option>ELECTRIC</option><option>H2</option><option>BIOGNV</option><option value="GNL">GNL (kg)</option><option value="GNC">GNC (kg)</option><option value="BIOGNL">BioGNL (kg)</option><option value="H2_RENEWABLE">H₂ renouvelable (kg)</option><option value="H2_LOW_CARBON">H₂ bas carbone (kg)</option><option value="H2_FOSSIL">H₂ fossile (kg)</option></select></label>
             <label><span data-i18n="pump">Pompe / connecteur</span><input name="connector" value="à confirmer" required /></label>
             <label><span data-i18n="ports">Nombre de points</span><input name="ports" type="number" min="1" value="1" required /></label>
             <label class="wide"><span data-i18n="source">Source / méthode</span><input name="source" required data-i18n-placeholder="sourceHint" placeholder="Document ou relevé" /></label>
@@ -234,7 +237,7 @@
               <label class="ux-filter-label"><span data-i18n="uxSearch">Rechercher</span><input id="ux-vehicle-search" type="search" placeholder="Nom ou constructeur" data-i18n-placeholder="uxSearchPlaceholder" /></label>
               <fieldset class="ux-energy-filter"><legend data-i18n="uxEngineFilter">Énergies</legend>
                 <label><input type="checkbox" value="DIESEL" checked /> <span data-i18n="diesel">Gazole (L)</span></label>
-                <label><input type="checkbox" value="BIOGNV" checked /> <span data-i18n="biognv">BioGNV (kg)</span></label>
+                <label><input type="checkbox" value="BIOGNV" checked /> <span data-i18n="biognv">BioGNV (kg)</span></label><label><input type="checkbox" value="GNL" checked /> GNL</label><label><input type="checkbox" value="GNC" checked /> GNC</label><label><input type="checkbox" value="BIOGNL" checked /> BIOGNL</label><label><input type="checkbox" value="H2_RENEWABLE" checked /> H2_RENEWABLE</label><label><input type="checkbox" value="H2_LOW_CARBON" checked /> H2_LOW_CARBON</label><label><input type="checkbox" value="H2_FOSSIL" checked /> H2_FOSSIL</label>
                 <label><input type="checkbox" value="ELECTRIC" checked /> <span data-i18n="electric">Électricité (kWh)</span></label>
                 <label><input type="checkbox" value="H2" checked /> <span data-i18n="hydrogen">Hydrogène (kg)</span></label>
               </fieldset>
@@ -258,7 +261,7 @@
             <label class="wide"><span data-i18n="modelName">Nom de variante</span><input name="label" required data-i18n-placeholder="modelExample" placeholder="Autocar diesel A" /></label>
             <label><span data-i18n="manufacturer">Constructeur</span><input name="manufacturer" required /></label><label><span data-i18n="model">Modèle</span><input name="model" required /></label>
             <label><span data-i18n="seats">Places utiles</span><input type="number" name="seats" min="1" max="150" value="50" required /></label>
-            <label><span data-i18n="energy">Énergie</span><select name="energy_code"><option value="DIESEL" data-i18n="diesel">Gazole (L)</option><option value="ELECTRIC" data-i18n="electric">Électricité (kWh)</option><option value="H2" data-i18n="hydrogen">Hydrogène (kg)</option><option value="BIOGNV" data-i18n="biognv">BioGNV (kg)</option></select></label>
+            <label><span data-i18n="energy">Énergie</span><select name="energy_code"><option value="DIESEL" data-i18n="diesel">Gazole (L)</option><option value="ELECTRIC" data-i18n="electric">Électricité (kWh)</option><option value="H2" data-i18n="hydrogen">Hydrogène (kg)</option><option value="BIOGNV" data-i18n="biognv">BioGNV (kg)</option><option value="GNL">GNL (kg)</option><option value="GNC">GNC (kg)</option><option value="BIOGNL">BioGNL (kg)</option><option value="H2_RENEWABLE">H₂ renouvelable (kg)</option><option value="H2_LOW_CARBON">H₂ bas carbone (kg)</option><option value="H2_FOSSIL">H₂ fossile (kg)</option></select></label>
             <label><span data-i18n="consumptionKm">Consommation / km</span><input name="consumption_per_km" value="0.2" inputmode="decimal" required /></label><label><span data-i18n="consumptionHour">Consommation / h</span><input name="consumption_per_hour" value="0" inputmode="decimal" required /></label>
             <label><span data-i18n="capacity">Réservoir / batterie utile</span><input name="usable_capacity" value="100" inputmode="decimal" required /></label><label><span data-i18n="reserve">Réserve</span><input name="reserve" value="5" inputmode="decimal" required /></label>
             <details class="wide advanced-settings"><summary data-i18n="advancedVehicle">Coûts avancés (facultatif)</summary><div class="form-grid">
@@ -327,7 +330,7 @@
             
             <form id="energy-form" class="form-grid">
               <label><span data-i18n="country">Pays</span><select name="country_iso"><option value="FR" data-i18n="france">France (FR)</option></select></label>
-              <label><span data-i18n="energy">Énergie</span><select name="energy_code" id="energy-code"><option value="DIESEL" data-i18n="diesel">Gazole (L)</option><option value="ELECTRIC" data-i18n="electric">Électricité (kWh)</option><option value="H2" data-i18n="hydrogen">Hydrogène (kg)</option><option value="BIOGNV" data-i18n="biognv">BioGNV (kg)</option></select></label>
+              <label><span data-i18n="energy">Énergie</span><select name="energy_code" id="energy-code"><option value="DIESEL" data-i18n="diesel">Gazole (L)</option><option value="ELECTRIC" data-i18n="electric">Électricité (kWh)</option><option value="H2" data-i18n="hydrogen">Hydrogène (kg)</option><option value="BIOGNV" data-i18n="biognv">BioGNV (kg)</option><option value="GNL">GNL (kg)</option><option value="GNC">GNC (kg)</option><option value="BIOGNL">BioGNL (kg)</option><option value="H2_RENEWABLE">H₂ renouvelable (kg)</option><option value="H2_LOW_CARBON">H₂ bas carbone (kg)</option><option value="H2_FOSSIL">H₂ fossile (kg)</option></select></label>
               <label><span data-i18n="nationalPrice">Prix national EUR/unité</span><input name="price_per_unit" required inputmode="decimal" placeholder="2.00" /></label>
               <label><span data-i18n="directFactor">Facteur direct kgCO₂e/unité</span><input name="direct" inputmode="decimal" data-i18n-placeholder="optional" placeholder="facultatif" /></label>
               <label><span data-i18n="wtwFactor">Facteur puits-roue kgCO₂e/unité</span><input name="well_to_wheel" inputmode="decimal" data-i18n-placeholder="optional" placeholder="facultatif" /></label>
@@ -354,7 +357,7 @@
       <label><span data-i18n="manufacturer">Constructeur</span><input name="manufacturer" required placeholder="Constructeur" /></label>
       <label><span data-i18n="model">Modèle</span><input name="model" required placeholder="Modèle" /></label>
       <label><span data-i18n="seats">Places utiles</span><input name="seats" type="number" min="1" max="150" value="55" required /></label>
-      <label><span data-i18n="energy">Énergie</span><select name="energy_code"><option value="DIESEL">Gazole (L)</option><option value="BIOGNV">BioGNV (kg)</option><option value="ELECTRIC">Électricité (kWh)</option><option value="H2">Hydrogène (kg)</option></select></label>
+      <label><span data-i18n="energy">Énergie</span><select name="energy_code"><option value="DIESEL">Gazole (L)</option><option value="BIOGNV">BioGNV (kg)</option><option value="GNL">GNL (kg)</option><option value="GNC">GNC (kg)</option><option value="BIOGNL">BioGNL (kg)</option><option value="H2_RENEWABLE">H₂ renouvelable (kg)</option><option value="H2_LOW_CARBON">H₂ bas carbone (kg)</option><option value="H2_FOSSIL">H₂ fossile (kg)</option><option value="ELECTRIC">Électricité (kWh)</option><option value="H2">Hydrogène (kg)</option></select></label>
       <label><span data-i18n="consumptionKm">Consommation / km</span><input name="consumption_per_km" inputmode="decimal" placeholder="0.26" required /></label>
       <label><span data-i18n="consumptionHour">Consommation / h</span><input name="consumption_per_hour" inputmode="decimal" value="0" required /></label>
       <label><span data-i18n="capacity">Réservoir / batterie utile</span><input name="usable_capacity" inputmode="decimal" placeholder="310" required /></label>

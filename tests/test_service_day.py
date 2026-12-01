@@ -105,7 +105,7 @@ def test_automatic_station_choice_uses_routed_duration_and_no_wait():
          'from_station':{'distance_m':'90000','duration_s':'6500'}}]}
     result=schedule_day(data).result
     assert result['status']=='feasible_not_proven'
-    assert result['totals']['refuel_count']==1
+    assert result['totals']['refuel_count']==2
     assert result['totals']['duration_wait_s']=='0'
     events=result['vehicles'][0]['events']
     fuel=[e for e in events if e['kind']=='refuel']

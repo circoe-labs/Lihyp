@@ -128,6 +128,20 @@ async def check():
                 await page.wait_for_function(
                     "document.querySelectorAll('#vehicle-compare-options input').length===5")
 
+                # Cards must contain all text, without overlapping adjacent rows.
+                for width in (1550, 820, 390):
+                    await page.set_viewport_size({"width":width,"height":920})
+                    assert await page.locator("#vehicle-compare-options").evaluate("""el => {
+                        const rows = [...el.querySelectorAll('.compare-option')];
+                        return rows.every((row,i) => {
+                            const r=row.getBoundingClientRect();
+                            const text=row.querySelector('small').getBoundingClientRect();
+                            return text.bottom <= r.bottom + 1 &&
+                                (!i || rows[i-1].getBoundingClientRect().bottom <= r.top + 1);
+                        });
+                    }"""), width
+                await page.set_viewport_size({"width":1550,"height":920})
+                assert await page.locator("#vehicle-selection-count").inner_text()
                 await page.locator('[data-view="vehicles"]').click()
                 await page.wait_for_function("document.querySelectorAll('#reference-library .reference-card').length===9")
                 for key, name in (("uxFilters","Filtres"),("uxLibraryTab","Bibliothèque"),

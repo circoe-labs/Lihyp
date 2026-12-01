@@ -434,7 +434,9 @@
       const desc = Array.isArray(parsed.detail)
         ? parsed.detail.map(e => `${e.loc?.slice(-1)[0] || 'field'}: ${e.msg}`).join('; ')
         : (parsed.error?.message || parsed.detail || res.statusText);
-      throw new Error(`${res.status} · ${desc}`);
+      const error = new Error(`${res.status} · ${desc}`);
+      error.status = res.status;
+      throw error;
     }
     if (options.raw) return res;
     return res.status === 204 ? null : res.json();
@@ -498,8 +500,9 @@
     try {
       const response = await api('/auth/login', {method:'POST', body:JSON.stringify(dataOf(event.currentTarget))});
       token = response.access_token; actor = response.user; operator = true;
+      resetComparisonWorkspace();
       $('login-form').elements.namedItem('password').value = '';
-      updateOperatorUI(); await loadRoutingConfig(); await loadEnergies();
+      updateOperatorUI(); await loadRoutingConfig(); await loadEnergies(); await loadVehicles();
       show('routing'); applyLanguage();
     } catch (error) {
       token = ''; actor = null; operator = false;
@@ -510,9 +513,20 @@
   $('logout-button').addEventListener('click', async () => {
     try { await api('/auth/logout', {method:'POST'}); } catch (_) {}
     token = ''; actor = null; operator = false;
+    resetComparisonWorkspace();
     $('login-form').elements.namedItem('password').value = '';
     updateOperatorUI(); await loadPublicWorkspace(); show('routing');
   });
+  function resetComparisonWorkspace() {
+    selectedVehicleIds.clear(); comparisonSelectionInitialized=false;
+    vehicles=[]; comparisons=[]; scenarios=[]; runs=[]; currentComparison=null; currentRun=null;
+    guestFeedback(''); invalidateRoute(); fillScenarioSelects();
+    $('comparison-results').innerHTML=`<div class="ux-card-head"><h3>${esc(t('uxComparisonTitle'))}</h3></div><p class="ux-results-empty">${esc(t('uxComparisonEmpty'))}</p>`;
+    $('ux-timeline-content').replaceChildren(); $('ux-timeline-content').classList.add('hidden');
+    $('ux-timeline-empty').classList.remove('hidden'); $('result-detail').classList.add('hidden');
+    renderScenarios(); renderRuns(); compareNotice('');
+  }
+  let publicSessionId=null;
   function schedulePublicExpiry(seconds) {
     if (publicExpiryTimer !== null) clearTimeout(publicExpiryTimer);
     const duration = Math.max(1, Number(seconds) || 1);
@@ -526,6 +540,7 @@
   async function loadPublicWorkspace() {
     try {
       const session = await api('/public/session', {method:'POST'});
+      publicSessionId=session.session_id;
       schedulePublicExpiry(session.expires_in_seconds);
       const [e,v,s,r,custom] = await Promise.all([
         api('/energies'),api('/vehicles'),api('/scenarios'),api('/runs'),api('/stations')]);
@@ -758,6 +773,13 @@
     const now=Date.now();if(now-lastPublicPing<60000)return;
     lastPublicPing=now;
     api('/public/session',{method:'POST'}).then(session=>{
+      if (token || operator) return;
+      if (publicSessionId && session.session_id && publicSessionId!==session.session_id) {
+        resetComparisonWorkspace();
+        loadPublicWorkspace();
+        return;
+      }
+      publicSessionId=session.session_id;
       schedulePublicExpiry(session.expires_in_seconds);
     }).catch(()=>{});
   }
@@ -994,7 +1016,7 @@
   function fillScenarioSelects() {
     const list = $('vehicle-compare-options');
     if (!list) return;
-    selectedVehicleIds = new Set([...selectedVehicleIds].filter(id => vehicles.some(v => v.id === id)));
+    selectedVehicleIds = new Set(selectedComparableIds());
     const eligibleForDefault = vehicles.filter(v => energies.some(e => e.payload.energy_code === v.payload.energy_code));
     if (!comparisonSelectionInitialized && eligibleForDefault.length >= 2) {
       eligibleForDefault.slice(0,2).forEach(v => selectedVehicleIds.add(v.id));
@@ -1012,7 +1034,9 @@
     }).join('') || `<p class="empty-state">${esc(t('guestNoneRegistered'))}</p>`;
     list.querySelectorAll('.compare-vehicle-checkbox').forEach(el => el.addEventListener('change', () => {
       if (el.checked) selectedVehicleIds.add(el.value); else selectedVehicleIds.delete(el.value);
+      guestFeedback(''); updateSelectionCount();
     }));
+    updateSelectionCount();
     const eligible = vehicles.filter(v => energies.some(e => e.payload.energy_code === v.payload.energy_code));
     const needed = eligible.length < 2;
     $('catalogue-notice').classList.toggle('hidden', !needed);
@@ -1023,6 +1047,10 @@
     if (needed) compareNotice(t('compareNeedCatalog'));
   }
 
+  function updateSelectionCount() {
+    const count=$('vehicle-selection-count');
+    if(count) count.textContent=language==='fr'?`${selectedComparableIds().length} véhicule(s) sélectionné(s) · 2 à 8 requis`:`${selectedComparableIds().length} selected · 2 to 8 required`;
+  }
   function invalidateRoute() {
     currentQuote = null; currentRoute = null;
     resetRouteIndicators();
@@ -1432,12 +1460,24 @@
     const btn=$('scenario-submit'); btn.disabled=true;
     compareNotice(t('compareRunning'),false);
     try {
+      const [freshVehicles,freshEnergies]=await Promise.all([api('/vehicles'),api('/energies')]);
+      vehicles=freshVehicles; energies=freshEnergies; fillScenarioSelects();
+      if(ids.some(id=>!selectedComparableIds().includes(id))) {
+        compareProblem(language==='fr'?'La liste des véhicules a changé. Vérifiez votre sélection puis relancez la comparaison.':'The vehicle list has changed. Check your selection and compare again.');
+        return;
+      }
       const result=await api('/comparisons',{method:'POST',body:JSON.stringify(body)});
       showComparison(result);
       compareNotice(t('compareDone'),false);
       await loadComparisons(); await loadScenarios(); await loadRuns();
       message(t('runSaved'));
-    } catch(err) { compareProblem(t('compareFailed')+(err.message||String(err))); }
+    } catch(err) {
+      if(err.status===404 || err.status===401) {
+        if(!operator && err.status===401) { resetComparisonWorkspace(); await loadPublicWorkspace(); }
+        else await loadVehicles();
+        compareProblem(language==='fr'?'Session ou référence devenue indisponible. Vérifiez les véhicules sélectionnés et recalculez l’itinéraire si nécessaire.':'Session or reference unavailable. Check selected vehicles and recalculate the route if needed.');
+      } else compareProblem(t('compareFailed')+(err.message||String(err)));
+    }
     finally { btn.disabled=false; }
   });
 

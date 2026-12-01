@@ -186,17 +186,17 @@ def create_app(db_path: str | Path | None = None, *, geocoder=None, routing_prov
                                 httponly=True, samesite="lax",
                                 secure=request.url.scheme == "https",
                                 max_age=int(PUBLIC_SESSION_TTL.total_seconds()), path="/")
-            return {"mode": "public",
+            return {"mode": "public", "session_id": existing["id"],
                     "expires_in_seconds": int(PUBLIC_SESSION_TTL.total_seconds())}
         client_key = public_client_key(request)
         db.consume_public_quota(
             client_key, "new_session",
             min(1000, max(1, int(os.getenv("SIMCO2_PUBLIC_SESSIONS_PER_IP_HOUR", "100")))))
-        _, token = db.create_guest()
+        guest_id, token = db.create_guest()
         response.set_cookie("simco2_guest", token, httponly=True, samesite="lax",
                             secure=request.url.scheme == "https",
                             max_age=int(PUBLIC_SESSION_TTL.total_seconds()), path="/")
-        return {"mode": "public", "expires_in_seconds": int(PUBLIC_SESSION_TTL.total_seconds())}
+        return {"mode": "public", "session_id": guest_id, "expires_in_seconds": int(PUBLIC_SESSION_TTL.total_seconds())}
 
     @app.post("/auth/login")
     def login(data: LoginInput, db: Db, request: Request):

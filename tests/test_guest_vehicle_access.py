@@ -83,6 +83,7 @@ def test_idle_expiry_renews_on_activity_but_not_passage_of_time(tmp_path):
     first = c.post("/public/session")
     assert first.status_code == 200
     ident = c.get("/auth/me").json()["id"]
+    assert first.json()["session_id"] == ident
     with app.state.db.session() as con:
         con.execute("UPDATE users SET created_at=? WHERE id=?",
                     ((datetime.now(timezone.utc) - timedelta(hours=2)).isoformat(), ident))
@@ -92,6 +93,7 @@ def test_idle_expiry_renews_on_activity_but_not_passage_of_time(tmp_path):
     renewed = c.post("/public/session")
     assert renewed.status_code == 200
     assert renewed.json()["expires_in_seconds"] == 1200
+    assert renewed.json()["session_id"] == ident
     assert c.get("/auth/me").json()["id"] == ident
     with app.state.db.session() as con:
         con.execute("UPDATE session_tokens SET expires_at=? WHERE user_id=?",
@@ -99,6 +101,7 @@ def test_idle_expiry_renews_on_activity_but_not_passage_of_time(tmp_path):
     assert c.get("/auth/me").status_code == 401
     second = c.post("/public/session")
     assert second.status_code == 200
+    assert second.json()["session_id"] != ident
     assert c.get("/auth/me").json()["id"] != ident
 
 

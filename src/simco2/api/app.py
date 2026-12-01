@@ -547,6 +547,9 @@ def create_app(db_path: str | Path | None = None, *, geocoder=None, routing_prov
     def get_comparison(comparison_id: str, actor: Actor, db: Db):
         return db.get_comparison(comparison_id, actor["id"])
 
+    from simco2.adapters.discovery import AlternativeStationDirectory
+    alternative_directory = AlternativeStationDirectory()
+
     @app.get("/stations/discovery")
     def station_discovery(actor: Actor, offset: int = 0, limit: int = 100,
                           area: str = "normandy"):
@@ -556,6 +559,7 @@ def create_app(db_path: str | Path | None = None, *, geocoder=None, routing_prov
         hydrogen = [station for station in NORMANDY_H2
                     if station.get("department_code") in AREA_DEPARTMENTS[area]]
         return {"hydrogen": hydrogen, "fuel": fuel,
+                "alternative": alternative_directory.page(area) if offset == 0 else None,
                 "coverage": "Eure et Seine-Maritime" if area == "upper_normandy" else "Normandie",
                 "warnings": ["Données à vérifier avant déplacement ou planification.",
                              "Les stations H2 listées ne sont pas certifiées pour autocars.",

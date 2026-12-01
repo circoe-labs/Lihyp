@@ -168,3 +168,63 @@ class FuelStationDirectory:
         with self._lock:
             self._cache[key] = monotonic() + (60 if result["unavailable"] else self.cache_seconds), result
         return result
+
+
+GNV_SOURCE = "https://reseaux-energies-rte.opendatasoft.com/explore/dataset/stations-gnv/"
+GNV_API = "https://reseaux-energies-rte.opendatasoft.com/api/explore/v2.1/catalog/datasets/stations-gnv/records"
+
+
+def normalize_gnv_station(row, area):
+    postal = str(row.get("code_postal") or row.get("cp") or "")
+    if postal[:2] not in AREA_DEPARTMENTS[area]:
+        return None
+    if str(row.get("statut", "")).lower() != "ouverte":
+        return None
+    codes = [code for field, code in (("gnl", "GNL"), ("gnc", "GNC"), ("biognc", "BIOGNV"))
+             if str(row.get(field, "")).lower() == "oui"]
+    try:
+        lat, lon = float(row["latitude"]), float(row["longitude"])
+    except (KeyError, ValueError, TypeError):
+        return None
+    if not codes or not (48.1 <= lat <= 50.2 and -2 <= lon <= 2.1):
+        return None
+    city = str(row.get("commune") or "")
+    name = str(row.get("exploitant") or "Station GNV")
+    return {"id": f"gnv-{lat}-{lon}", "name": name + " · " + city,
+            "city": city, "address": ", ".join(str(x) for x in (row.get("rue"), postal, city) if x),
+            "latitude": lat, "longitude": lon, "energy_codes": codes, "category": "alternative",
+            "department_code": postal[:2], "heavy_vehicle_lane_reported":
+                str(row.get("acces_pl", "")).lower() == "oui",
+            "bus_compatibility": "not_confirmed", "source": GNV_SOURCE,
+            "operational_status": "listed_unverified", "license": "Licence Ouverte v2.0"}
+
+
+class AlternativeStationDirectory:
+    def __init__(self):
+        self.client = httpx.Client(timeout=8)
+        self.cache = {}
+        self.lock = Lock()
+
+    def page(self, area):
+        with self.lock:
+            cached = self.cache.get(area)
+            if cached and cached[0] > monotonic():
+                return cached[1]
+            stations = []
+            warning = "Recharge électrique poids lourds : annuaire manuel uniquement ; accès à vérifier."
+            failed = False
+            try:
+                for offset in range(0, 1000, 100):
+                    r = self.client.get(GNV_API, params={"limit": 100, "offset": offset,
+                                                         "where": 'region="Normandie"'})
+                    r.raise_for_status()
+                    rows = r.json()["results"]
+                    stations.extend(s for row in rows if (s := normalize_gnv_station(row, area)))
+                    if len(rows) < 100:
+                        break
+            except (httpx.HTTPError, KeyError, ValueError, TypeError):
+                failed = True
+                warning += " Flux GNV indisponible ou incomplet."
+            result = {"stations": list({s["id"]: s for s in stations}.values()), "warning": warning}
+            self.cache[area] = (monotonic() + (60 if failed else 900), result)
+            return result

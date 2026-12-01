@@ -109,3 +109,9 @@
 .leaflet-interactive { cursor: pointer; }
 .leaflet-grab { cursor: grab; }
 .leaflet-dragging .leaflet-grab { cursor: grabbing; }
+
+/* Keep hover targets and tooltips functional even without the CDN stylesheet. */
+.leaflet-pane > svg { pointer-events: none; }
+.leaflet-pane > svg path.leaflet-interactive { pointer-events: visiblePainted; }
+.leaflet-tooltip { position: absolute; pointer-events: none; white-space: normal; }
+.leaflet-popup { pointer-events: auto; }

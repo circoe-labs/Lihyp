@@ -149,6 +149,11 @@ VALUES ('H2', 'Hydrogene (hypotheses utilisateur requises)', 'kg');
 INSERT OR IGNORE INTO energy_types(code, label, unit)
 VALUES ('BIOGNV', 'BioGNV (hypotheses utilisateur requises)', 'kg');
 
+INSERT OR IGNORE INTO energy_types(code, label, unit) VALUES
+ ('GNL', 'GNL fossile', 'kg'), ('GNC', 'GNC fossile', 'kg'),
+ ('BIOGNL', 'BioGNL', 'kg'), ('H2_RENEWABLE', 'Hydrogene renouvelable', 'kg'),
+ ('H2_LOW_CARBON', 'Hydrogene bas carbone', 'kg'), ('H2_FOSSIL', 'Hydrogene fossile', 'kg');
+
 -- Protection supplémentaire : une révision utilisée dans un résultat ne peut
 -- jamais être modifiée ou effacée, y compris par manipulation SQL directe.
 CREATE TRIGGER IF NOT EXISTS energy_no_update BEFORE UPDATE ON energy_versions

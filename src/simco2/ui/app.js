@@ -35,8 +35,8 @@
       loginKicker:'ACCÈS ADMINISTRATEUR', loginIntro:"Connectez-vous pour gérer les clés de routage, les énergies, les véhicules et les stations.",
       username:'Identifiant',password:'Mot de passe',signIn:'Se connecter',loginHelp:"Compte créé par l'administrateur du service. En local : python -m simco2.cli create-user.",
       brandSubtitle:'Transport & climat',navTitle:'SIMULER ET EXPLORER',navSimulations:'Simulations',navStations:'Stations en Normandie',
-      settings:'PARAMÈTRES',navVehicles:'Véhicules',navEnergy:'Énergies par pays',prototypeNotice:'Prototype : une ligne et une journée. Planning avec détours et pleins facultatif, sans optimisation garantie.',
-      logout:'Déconnexion',topKicker:'SIMULATION DE TRANSPORT',localPrototype:'Prototype',uncertified:'Données de calcul non certifiées.',
+      settings:'PARAMÈTRES',navVehicles:'Véhicules',navEnergy:'Énergies par pays',prototypeNotice:'Une ligne et une journée. Planning avec détours et pleins facultatif, sans optimisation garantie.',
+      logout:'Déconnexion',topKicker:'SIMULATION DE TRANSPORT',localPrototype:'',uncertified:'Données de calcul non certifiées.',
       globalNotice:'Les prix et facteurs CO₂ sont des hypothèses à renseigner. Les stations répertoriées sont indicatives.',
       scenarioKicker:'NOUVELLE ÉTUDE',scenarioTitle:'Comparer plusieurs véhicules',scenarioIntro:'Un même trajet et une même demande pour comparer les coûts, les émissions et la faisabilité des solutions.',
       stepRoute:'Itinéraire et voyageurs',scenarioName:'Nom de la simulation',date:'Date',passengerCount:'Nombre de voyageurs',
@@ -62,7 +62,7 @@
       referenceSource:'Tableau de référence utilisateur (24/11/2026)',referenceComplete:'Places, consommation, capacité et réserve préremplies. Les coûts restent modifiables ; les tarifs nationaux sont gérés dans Énergies par pays.',referenceRetrofit:'Kit et pose seulement, pas prix du véhicule complet.',referenceCompareTitle:'Comparaison indicative des coûts sur 100 km',referencePartialCost:'Énergie + maintenance / 100 km HT',referencePartialWarning:'Comparatif partiel hors salaires, amortissement, assurance, autres coûts et CO₂e. Ce ne sont pas des résultats de simulation.',referenceMissingEnergy:'Avant de comparer, configurez cette énergie et son facteur CO₂e dans Énergies par pays.',
       vehicleFormTitle:'Fiche véhicule',vehicleUnverified:'Caractéristiques du véhicule.',
       modelName:'Nom de variante',modelExample:'Autocar diesel A',manufacturer:'Constructeur',model:'Modèle',seats:'Places utiles',
-      diesel:'Gazole (L)',electric:'Électricité (kWh)',hydrogen:'Hydrogène (kg)',biognv:'BioGNV (kg)',consumptionKm:'Consommation / km',
+      dayFinalReturn:'Retour final à vide',dayFinal:'Retour final à vide',gnlStationBadge:'GNL',gncStationBadge:'GNC / BioGNV',electricStationBadge:'Recharge électrique',gnl:'GNL (kg)',gnc:'GNC (kg)',biognl:'BioGNL (kg)',h2Renewable:'H₂ renouvelable',h2LowCarbon:'H₂ bas carbone',h2Fossil:'H₂ fossile',diesel:'Gazole (L)',electric:'Électricité (kWh)',hydrogen:'Hydrogène (kg)',biognv:'BioGNV (kg)',consumptionKm:'Consommation / km',
       consumptionHour:'Consommation / h',capacity:'Réservoir / batterie utile',reserve:'Réserve',advancedVehicle:'Coûts avancés (facultatif)',
       maintenance:'Maintenance EUR/km',labor:'Personnel EUR/h',purchase:'Acquisition EUR',residual:'Valeur résiduelle EUR',
       life:'Durée de vie (ans)',insurance:'Assurance EUR/an',saveVehicle:'Enregistrer le véhicule',cancel:'Annuler',
@@ -205,11 +205,11 @@
       uxNoSavedVehicles:'No saved vehicles. Open the library to register some.',
       uxRange:'Estimated range', uxIndicative:'Source available in vehicle details',
       uxNoChargeNotice:'Electric charging and BioCNG refueling are not automatically scheduled.',
-      loginKicker:'PASSENGER TRANSPORT SIMULATOR · PROTOTYPE',loginIntro:'Estimate costs and emissions for a passenger route using computed road distances.',
+      loginKicker:'PASSENGER TRANSPORT SIMULATOR',loginIntro:'Estimate costs and emissions for a passenger route using computed road distances.',
       username:'Username',password:'Password',signIn:'Sign in',loginHelp:'An account is created by the service administrator. Locally: python -m simco2.cli create-user.',
       brandSubtitle:'Transport & climate',navTitle:'SIMULATE AND EXPLORE',navSimulations:'Simulations',navStations:'Stations in Normandy',
-      settings:'SETTINGS',navVehicles:'Vehicles',navEnergy:'Energy by country',prototypeNotice:'Prototype: one line, one day. Optional indicative scheduling with refuelling, no certified optimization.',
-      logout:'Sign out',topKicker:'TRANSPORT SIMULATION',localPrototype:'Prototype',uncertified:'Calculation data is not certified.',
+      settings:'SETTINGS',navVehicles:'Vehicles',navEnergy:'Energy by country',prototypeNotice:'One line, one day. Optional indicative scheduling with refuelling, no certified optimization.',
+      logout:'Sign out',topKicker:'TRANSPORT SIMULATION',localPrototype:'',uncertified:'Calculation data is not certified.',
       globalNotice:'Energy prices and CO₂ factors must be provided as assumptions. Listed stations are for reference only.',
       scenarioKicker:'NEW STUDY',scenarioTitle:'Compare transport options',scenarioIntro:'Compare costs, emissions and feasibility of several vehicles on the same route and passenger demand.',
       stepRoute:'Route and passengers',scenarioName:'Simulation name',date:'Date',passengerCount:'Passengers',
@@ -235,7 +235,7 @@
       referenceSource:'Source: unverified user table (24 Nov 2026)',referenceComplete:'Seats, consumption, capacity and reserve prefilled. Costs remain editable; national prices are managed under Energy by country.',referenceRetrofit:'Conversion kit and installation only, not a complete vehicle price.',referenceCompareTitle:'Indicative comparison of costs over 100 km',referencePartialCost:'Energy + maintenance / 100 km, excl. VAT',referencePartialWarning:'Partial comparison excluding staff, depreciation, insurance, other costs and CO₂e. Not simulated results.',referenceMissingEnergy:'Configure this energy type and its CO₂e factor in Energy by country before comparing.',
       vehicleFormTitle:'Vehicle details',vehicleUnverified:'Vehicle specifications.',
       modelName:'Variant name',modelExample:'Diesel coach A',manufacturer:'Manufacturer',model:'Model',seats:'Usable seats',
-      diesel:'Diesel (L)',electric:'Electricity (kWh)',hydrogen:'Hydrogen (kg)',biognv:'Bio-CNG (kg)',consumptionKm:'Consumption / km',
+      dayFinalReturn:'Final empty return',dayFinal:'Final empty return',gnlStationBadge:'LNG',gncStationBadge:'CNG / Bio-CNG',electricStationBadge:'Electric charging',gnl:'LNG (kg)',gnc:'CNG (kg)',biognl:'Bio-LNG (kg)',h2Renewable:'Renewable H₂',h2LowCarbon:'Low-carbon H₂',h2Fossil:'Fossil H₂',diesel:'Diesel (L)',electric:'Electricity (kWh)',hydrogen:'Hydrogen (kg)',biognv:'Bio-CNG (kg)',consumptionKm:'Consumption / km',
       consumptionHour:'Consumption / hour',capacity:'Usable tank / battery capacity',reserve:'Reserve',advancedVehicle:'Advanced costs (optional)',
       maintenance:'Maintenance EUR/km',labor:'Staff EUR/hour',purchase:'Purchase price EUR',residual:'Residual value EUR',
       life:'Lifetime (years)',insurance:'Insurance EUR/year',saveVehicle:'Save vehicle',cancel:'Cancel',
@@ -291,7 +291,7 @@
       stationHeavyLane:'Reported heavy vehicle lane',station24h:'Reported 24h pump',
       stationYes:'Yes',stationNo:'Not specified',stationServices:'Reported services',
 
-      dayPlanToggle:'Schedule daily rotations and refuelling (prototype)',
+      dayPlanToggle:'Schedule daily rotations and refuelling',
       dayPlanNotice:'Reverse legs are separately routed. End time means service completion. No station waiting time.',
       selectedRefuelStation:'Required station:',noRefuelStation:'No required station.',
       stationPolicy:'Refuelling policy',stationAuto:'Automatic: compatible station if refuelling is needed',
@@ -551,7 +551,7 @@
   }
   let energyEditingCode = null;
   function energyName(code) {
-    return t(({DIESEL:'diesel',ELECTRIC:'electric',H2:'hydrogen',BIOGNV:'biognv'})[code] || 'energy');
+    return t(({DIESEL:'diesel',ELECTRIC:'electric',H2:'hydrogen',BIOGNV:'biognv',GNL:'gnl',GNC:'gnc',BIOGNL:'biognl',H2_RENEWABLE:'h2Renewable',H2_LOW_CARBON:'h2LowCarbon',H2_FOSSIL:'h2Fossil'})[code] || 'energy');
   }
   function closeEnergyEditor() {
     $('energy-editor').classList.add('hidden');
@@ -641,7 +641,7 @@
     if (d.direct.trim()) factors.direct = decimalText(d.direct);
     if (d.well_to_wheel.trim()) factors.well_to_wheel = decimalText(d.well_to_wheel);
     d.energy_code = energyEditingCode || d.energy_code;
-    const unit = {DIESEL:'L',ELECTRIC:'kWh',H2:'kg',BIOGNV:'kg'}[d.energy_code];
+    const unit = {DIESEL:'L',ELECTRIC:'kWh',H2:'kg',BIOGNV:'kg',GNL:'kg',GNC:'kg',BIOGNL:'kg',H2_RENEWABLE:'kg',H2_LOW_CARBON:'kg',H2_FOSSIL:'kg'}[d.energy_code];
     const button=event.currentTarget.querySelector('button[type=submit]');
     button.disabled=true;
     $('energy-form-error').classList.add('hidden');
@@ -738,7 +738,7 @@
     const form=event.currentTarget;
     const d=dataOf(form);
     d.seats=Number(d.seats); d.life_years=Number(d.life_years||10);
-    d.unit={DIESEL:'L',ELECTRIC:'kWh',H2:'kg',BIOGNV:'kg'}[d.energy_code];
+    d.unit={DIESEL:'L',ELECTRIC:'kWh',H2:'kg',BIOGNV:'kg',GNL:'kg',GNC:'kg',BIOGNL:'kg',H2_RENEWABLE:'kg',H2_LOW_CARBON:'kg',H2_FOSSIL:'kg'}[d.energy_code];
     d.kind='bus';d.quality='unverified';
     const button=form.querySelector('button[type="submit"]');
     button.disabled=true;
@@ -981,7 +981,7 @@
   $('vehicle-form').addEventListener('submit', async event => {
     event.preventDefault(); const d = dataOf(event.currentTarget);
     d.seats = Number(d.seats); d.life_years = Number(d.life_years);
-    d.unit = {DIESEL:'L',ELECTRIC:'kWh',H2:'kg',BIOGNV:'kg'}[d.energy_code];
+    d.unit = {DIESEL:'L',ELECTRIC:'kWh',H2:'kg',BIOGNV:'kg',GNL:'kg',GNC:'kg',BIOGNL:'kg',H2_RENEWABLE:'kg',H2_LOW_CARBON:'kg',H2_FOSSIL:'kg'}[d.energy_code];
     d.kind = 'bus'; d.quality = 'unverified';
     try {
       const path = editingVehicleKey ? `/vehicles/${encodeURIComponent(editingVehicleKey)}/versions` : '/vehicles';
@@ -1007,7 +1007,7 @@
         : (language==='fr'?' · Référentiel':' · Shared');
       return `<label class="compare-option${missing ? ' compare-option-unavailable' : ''}">
         <input type="checkbox" class="compare-vehicle-checkbox" value="${esc(v.id)}" ${selectedVehicleIds.has(v.id)?'checked':''} ${missing?'disabled':''} />
-        <span><strong>${esc(v.payload.label)}</strong><small>${esc(scope)} · ${esc(v.payload.seats)} ${esc(t('seatsShort'))} · ${esc(t(({DIESEL:'diesel',ELECTRIC:'electric',H2:'hydrogen',BIOGNV:'biognv'})[v.payload.energy_code] || 'energy'))} · ${missing?esc(t('missingEnergyOption')):esc(e.payload.price_per_unit)+' EUR/'+esc(e.payload.unit)}</small></span>
+        <span><strong>${esc(v.payload.label)}</strong><small>${esc(scope)} · ${esc(v.payload.seats)} ${esc(t('seatsShort'))} · ${esc(t(({DIESEL:'diesel',ELECTRIC:'electric',H2:'hydrogen',BIOGNV:'biognv',GNL:'gnl',GNC:'gnc',BIOGNL:'biognl',H2_RENEWABLE:'h2Renewable',H2_LOW_CARBON:'h2LowCarbon',H2_FOSSIL:'h2Fossil'})[v.payload.energy_code] || 'energy'))} · ${missing?esc(t('missingEnergyOption')):esc(e.payload.price_per_unit)+' EUR/'+esc(e.payload.unit)}</small></span>
       </label>`;
     }).join('') || `<p class="empty-state">${esc(t('guestNoneRegistered'))}</p>`;
     list.querySelectorAll('.compare-vehicle-checkbox').forEach(el => el.addEventListener('change', () => {
@@ -1363,7 +1363,7 @@
       active_duration_s:String(events.reduce((sum,e)=>sum+Number(e.duration_s||0),0))}));
   }
   function eventLabel(kind) {
-    return t(({service:'dayService',deadhead_return:'dayDeadhead',station_detour:'dayDetour',
+    return t(({service:'dayService',deadhead_return:'dayDeadhead',deadhead_final:'dayFinal',station_detour:'dayDetour',
       refuel:'dayRefuel',handling:'dayHandling'})[kind]||'dayService');
   }
   function localTime(iso) {
@@ -1421,7 +1421,7 @@
       country_iso:'FR',start_date:d.start_date,passengers:Number(d.passengers),
       window_start:d.window_start,window_end:d.window_end,max_vehicles:Number(d.max_vehicles),
       tco_scope:d.tco_scope,emission_scope:d.emission_scope,infrastructure_daily_eur:d.infrastructure_daily_eur,
-      day_plan:$('day-plan-enabled').checked};
+      day_plan:$('day-plan-enabled').checked,day_final_return:$('day-final-return').checked};
     if(body.day_plan) {
       body.station_policy=$('station-policy').value;
       body.refuel_station=body.station_policy==='imposed' ? plannedStation : null;
@@ -1515,8 +1515,8 @@
       const [manual,data] = await Promise.all([
         api('/stations'), api(`/stations/discovery?area=${encodeURIComponent(area)}&offset=0&limit=100`),
       ]);
-      customStations=manual; h2Stations=data.hydrogen;
-      fuelStations=data.fuel.stations; fuelPage=data.fuel;
+      customStations=manual; h2Stations=[...data.hydrogen,...(data.alternative?.stations||[])];
+      fuelStations=data.fuel.stations; fuelPage=data.fuel; alternativeStatus=data.alternative?.warning||'';
       stationSelection=null;$('station-details').classList.add('hidden');
       renderStations();
       let pages=0;
@@ -1536,7 +1536,7 @@
   }
   $('reload-stations').addEventListener('click',loadStations);
   $('station-area').addEventListener('change',()=>loadStations());
-  for(const id of ['station-filter-h2','station-filter-petrol','station-filter-diesel','station-filter-manual'])
+  for(const id of ['station-filter-h2','station-filter-petrol','station-filter-diesel','station-filter-manual','station-filter-gnl','station-filter-gnc','station-filter-electric'])
     $(id).addEventListener('change',renderStations);
   $('more-stations').addEventListener('click',async () => {
     if (!fuelPage?.has_more || stationLoading) return;
@@ -1552,11 +1552,16 @@
     finally { stationLoading=false; }
   });
   const petrolCodes=new Set(['SP95','SP98','E10','E85','GPLc']);
+  let alternativeStatus='';
   let stationSelection=null;
   let stationMarkers=new Map();
   function stationHasDiesel(s){return s.category==='fuel' && (s.energy_codes||[]).includes('Gazole');}
   function stationHasPetrol(s){return s.category==='fuel' && (s.energy_codes||[]).some(x=>petrolCodes.has(x));}
+  function alternativeCodes(s){return (s.energy_codes||[]);}
+  function stationAlternative(s,k){return ({gnl:['GNL','BIOGNL'],gnc:['GNC','BIOGNV'],electric:['ELECTRIC']})[k].some(c=>alternativeCodes(s).includes(c));}
   function stationVisible(s) {
+    if(['gnl','gnc','electric'].some(k=>stationAlternative(s,k)&&$('station-filter-'+k).checked))return true;
+    if(s.category==='alternative')return false;
     if(s.category==='hydrogen') return $('station-filter-h2').checked;
     if(s.category==='manual') return $('station-filter-manual').checked;
     if(s.category!=='fuel')return false;
@@ -1567,6 +1572,8 @@
       ($('station-filter-diesel').checked&&stationHasDiesel(s));
   }
   function stationType(s) {
+    const alternatives=['gnl','gnc','electric'].filter(k=>stationAlternative(s,k));
+    if(alternatives.length)return alternatives.map(k=>t(k+'StationBadge')).join(' / ');
     if(s.category==='hydrogen')return t('hydrogenBadge');
     if(s.category==='manual')return t('manualBadge');
     const kinds=[];
@@ -1597,7 +1604,7 @@
     const label=stationType(s);
     const place=s.address||s.city||t('stationUnknown');
     return `<span class="station-hover-name">${esc(s.name)}</span>
-      <span class="station-hover-meta">${esc(label)} · ${esc(place)}</span>`;
+      <span class="station-hover-meta">${esc(label)} · ${esc(place)}</span><span class="station-hover-meta">${esc((s.energy_codes||[]).join(' / '))} · ${esc(s.heavy_vehicle_lane_reported?'PL / HGV':t('stationUnknown'))}</span>`;
   }
   function baseMarkerRadius(marker) {
     return marker.options.stationBaseRadius || 6;
@@ -1616,7 +1623,7 @@
     marker.closeTooltip();
     if (id===stationSelection) return;
     marker.setRadius(baseMarkerRadius(marker));
-    marker.setStyle({weight:2,fillOpacity:.8});
+    marker.setStyle({weight:2,fillOpacity:1});
   }
   function selectStation(id, openMap=true) {
     const previous=stationSelection;
@@ -1647,6 +1654,7 @@
     if (!$('station-list')) return;
     const all=[...h2Stations,...fuelStations,...customStations.map(normalizeManualStation)];
     const filtered=all.filter(stationVisible);
+    for(const k of ['gnl','gnc','electric']) $('station-count-'+k).textContent=`(${all.filter(s=>stationAlternative(s,k)).length})`;
     $('station-count-h2').textContent=`(${all.filter(s=>s.category==='hydrogen').length})`;
     $('station-count-petrol').textContent=`(${all.filter(stationHasPetrol).length})`;
     $('station-count-diesel').textContent=`(${all.filter(stationHasDiesel).length})`;
@@ -1655,6 +1663,7 @@
     $('station-list-count').textContent=filtered.length;
     $('station-data-status').textContent= fuelPage?.unavailable ? t('fuelUnavailable') :
       fuelPage?.has_more ? `${t('fuelPartial')} ${fuelStations.length}/${fuelPage.total}` : '';
+    if(alternativeStatus) $('station-data-status').textContent += ' '+alternativeStatus;
     $('more-stations').classList.toggle('hidden',!fuelPage?.has_more ||
       (!$('station-filter-petrol').checked&&!$('station-filter-diesel').checked));
     $('station-list').innerHTML=filtered.map(s=>`<button type="button" class="station-card${s.id===stationSelection?' active':''}" data-station-id="${esc(s.id)}" aria-label="${esc(t('stationChoose'))}: ${esc(s.name)}">
@@ -1682,11 +1691,12 @@
     for(const s of filtered) {
       if(!Number.isFinite(Number(s.latitude)) || !Number.isFinite(Number(s.longitude))) continue;
       const point=[Number(s.latitude), Number(s.longitude)];
-      const radius=s.category==='hydrogen'?8:6;
+      const radius=s.category==='hydrogen'?9:8;
+      const color=stationAlternative(s,'electric')?'#7c3aed':stationAlternative(s,'gnl')?'#0057d9':stationAlternative(s,'gnc')?'#c2410c':s.category==='hydrogen'?'#00865a':stationHasDiesel(s)&&stationHasPetrol(s)?'#704214':stationHasDiesel(s)?'#222222':stationHasPetrol(s)?'#c51b7d':'#64748b';
       const marker=window.L.circleMarker(point,{radius,stationBaseRadius:radius,
-        color:s.category==='hydrogen'?'#087e8b':s.category==='fuel'?'#248455':'#586577',weight:2,fillOpacity:.8})
+        color:'#ffffff',fillColor:color,weight:2,fillOpacity:1,interactive:true})
         .bindPopup(stationPopupHtml(s))
-        .bindTooltip(stationHoverHtml(s),{direction:'top',offset:[0,-12],sticky:true,opacity:1,className:'station-hover-tooltip'})
+        .bindTooltip(stationHoverHtml(s),{direction:'top',offset:[0,-12],sticky:false,opacity:1,className:'station-hover-tooltip'})
         .on('mouseover',()=>emphasizeMarker(s.id,true))
         .on('mouseout',()=>restoreMarker(s.id))
         .on('click',()=>selectStation(s.id,false))

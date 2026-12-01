@@ -421,7 +421,7 @@ def create_app(db_path: str | Path | None = None, *, geocoder=None, routing_prov
                         "duration_s": str(result.duration_s), "provider": result.provider,
                         "profile": result.profile, "valid_at": result.valid_at,
                         "restrictions": list(result.restrictions)}
-            if any(data.passengers > db.get_vehicle(v, actor["id"])["payload"]["seats"]
+            if (data.day_final_return and data.passengers > 0) or any(data.passengers > db.get_vehicle(v, actor["id"])["payload"]["seats"]
                    for v in data.vehicle_version_ids):
                 start_coordinates, end_coordinates = origins
                 day_legs["reverse"] = frozen_leg(end_coordinates, start_coordinates, "retour a vide")
@@ -437,7 +437,7 @@ def create_app(db_path: str | Path | None = None, *, geocoder=None, routing_prov
                         code = v["energy_code"]
                         flow = {"DIESEL": data.diesel_flow_l_per_min,
                                 "H2": data.hydrogen_flow_kg_per_min}.get(code, "0")
-                        if data.passengers > v["seats"] and float(flow) > 0:
+                        if (data.passengers > v["seats"] or (data.day_final_return and data.passengers > 0)) and float(flow) > 0:
                             needed.add(code)
                     if needed:
                         # The official fuel directory is paginated. Do not
@@ -493,6 +493,7 @@ def create_app(db_path: str | Path | None = None, *, geocoder=None, routing_prov
                 "scenario": scenario_doc, "vehicle_version": vehicle,
                 "energy_version": energy, "routing_snapshot": quote,
                 "day_legs": day_legs if data.day_plan else None,
+                "day_final_return": data.day_final_return,
                 "day_station": day_station,
                 "day_station_policy": day_station_policy if data.day_plan else None,
                 "day_station_options": station_options if data.day_plan else None,
@@ -524,6 +525,7 @@ def create_app(db_path: str | Path | None = None, *, geocoder=None, routing_prov
                                else "independent_homogeneous_cases",
             "day_plan": data.day_plan,
             "day_legs": day_legs if data.day_plan else None,
+                "day_final_return": data.day_final_return,
             "day_station": day_station,
             "day_station_policy": day_station_policy if data.day_plan else None,
             "day_station_options": station_options if data.day_plan else None,
@@ -545,6 +547,9 @@ def create_app(db_path: str | Path | None = None, *, geocoder=None, routing_prov
     def get_comparison(comparison_id: str, actor: Actor, db: Db):
         return db.get_comparison(comparison_id, actor["id"])
 
+    from simco2.adapters.discovery import AlternativeStationDirectory
+    alternative_directory = AlternativeStationDirectory()
+
     @app.get("/stations/discovery")
     def station_discovery(actor: Actor, offset: int = 0, limit: int = 100,
                           area: str = "normandy"):
@@ -554,6 +559,7 @@ def create_app(db_path: str | Path | None = None, *, geocoder=None, routing_prov
         hydrogen = [station for station in NORMANDY_H2
                     if station.get("department_code") in AREA_DEPARTMENTS[area]]
         return {"hydrogen": hydrogen, "fuel": fuel,
+                "alternative": alternative_directory.page(area) if offset == 0 else None,
                 "coverage": "Eure et Seine-Maritime" if area == "upper_normandy" else "Normandie",
                 "warnings": ["Données à vérifier avant déplacement ou planification.",
                              "Les stations H2 listées ne sont pas certifiées pour autocars.",

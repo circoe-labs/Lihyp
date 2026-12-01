@@ -421,7 +421,7 @@ def create_app(db_path: str | Path | None = None, *, geocoder=None, routing_prov
                         "duration_s": str(result.duration_s), "provider": result.provider,
                         "profile": result.profile, "valid_at": result.valid_at,
                         "restrictions": list(result.restrictions)}
-            if any(data.passengers > db.get_vehicle(v, actor["id"])["payload"]["seats"]
+            if (data.day_final_return and data.passengers > 0) or any(data.passengers > db.get_vehicle(v, actor["id"])["payload"]["seats"]
                    for v in data.vehicle_version_ids):
                 start_coordinates, end_coordinates = origins
                 day_legs["reverse"] = frozen_leg(end_coordinates, start_coordinates, "retour a vide")
@@ -493,6 +493,7 @@ def create_app(db_path: str | Path | None = None, *, geocoder=None, routing_prov
                 "scenario": scenario_doc, "vehicle_version": vehicle,
                 "energy_version": energy, "routing_snapshot": quote,
                 "day_legs": day_legs if data.day_plan else None,
+                "day_final_return": data.day_final_return,
                 "day_station": day_station,
                 "day_station_policy": day_station_policy if data.day_plan else None,
                 "day_station_options": station_options if data.day_plan else None,
@@ -524,6 +525,7 @@ def create_app(db_path: str | Path | None = None, *, geocoder=None, routing_prov
                                else "independent_homogeneous_cases",
             "day_plan": data.day_plan,
             "day_legs": day_legs if data.day_plan else None,
+                "day_final_return": data.day_final_return,
             "day_station": day_station,
             "day_station_policy": day_station_policy if data.day_plan else None,
             "day_station_options": station_options if data.day_plan else None,

@@ -421,7 +421,7 @@ def create_app(db_path: str | Path | None = None, *, geocoder=None, routing_prov
                         "duration_s": str(result.duration_s), "provider": result.provider,
                         "profile": result.profile, "valid_at": result.valid_at,
                         "restrictions": list(result.restrictions)}
-            if (data.day_final_return and data.passengers > 0) or any(data.passengers > db.get_vehicle(v, actor["id"])["payload"]["seats"]
+            if data.minimum_round_trips or (data.day_final_return and data.passengers > 0) or any(data.passengers * 100 > data.occupancy_percent * db.get_vehicle(v, actor["id"])["payload"]["seats"]
                    for v in data.vehicle_version_ids):
                 start_coordinates, end_coordinates = origins
                 day_legs["reverse"] = frozen_leg(end_coordinates, start_coordinates, "retour a vide")
@@ -437,7 +437,7 @@ def create_app(db_path: str | Path | None = None, *, geocoder=None, routing_prov
                         code = v["energy_code"]
                         flow = {"DIESEL": data.diesel_flow_l_per_min,
                                 "H2": data.hydrogen_flow_kg_per_min}.get(code, "0")
-                        if (data.passengers > v["seats"] or (data.day_final_return and data.passengers > 0)) and float(flow) > 0:
+                        if (data.minimum_round_trips or data.passengers * 100 > v["seats"] * data.occupancy_percent or (data.day_final_return and data.passengers > 0)) and float(flow) > 0:
                             needed.add(code)
                     if needed:
                         # The official fuel directory is paginated. Do not
@@ -494,6 +494,7 @@ def create_app(db_path: str | Path | None = None, *, geocoder=None, routing_prov
                 "energy_version": energy, "routing_snapshot": quote,
                 "day_legs": day_legs if data.day_plan else None,
                 "day_final_return": data.day_final_return,
+                "day_operation": data.model_dump(include={"automatic_fleet", "occupancy_percent", "minimum_round_trips", "initial_boarding_minutes", "destination_stop_minutes", "origin_stop_minutes", "final_unloading_minutes", "car_time_extra_percent", "lunch_minutes", "lunch_start"}),
                 "day_station": day_station,
                 "day_station_policy": day_station_policy if data.day_plan else None,
                 "day_station_options": station_options if data.day_plan else None,
@@ -526,6 +527,7 @@ def create_app(db_path: str | Path | None = None, *, geocoder=None, routing_prov
             "day_plan": data.day_plan,
             "day_legs": day_legs if data.day_plan else None,
                 "day_final_return": data.day_final_return,
+                "day_operation": data.model_dump(include={"automatic_fleet", "occupancy_percent", "minimum_round_trips", "initial_boarding_minutes", "destination_stop_minutes", "origin_stop_minutes", "final_unloading_minutes", "car_time_extra_percent", "lunch_minutes", "lunch_start"}),
             "day_station": day_station,
             "day_station_policy": day_station_policy if data.day_plan else None,
             "day_station_options": station_options if data.day_plan else None,

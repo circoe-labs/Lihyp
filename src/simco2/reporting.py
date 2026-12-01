@@ -72,8 +72,8 @@ def render_pdf(run: dict, lang: str = "fr") -> bytes:
     result = run["result"]
     i18n = {
         "title": ("Simulation transport voyageurs | TCO & CO₂e", "Passenger transport simulation | TCO & CO₂e"),
-        "disclaimer": ("RAPPORT DE PROTOTYPE - Données et modes non homologués.",
-                       "PROTOTYPE REPORT - Data and calculation methods not certified."),
+        "disclaimer": ("RAPPORT DE SIMULATION - Données et modes non homologués.",
+                       "SIMULATION REPORT - Data and calculation methods not certified."),
         "scenario": ("Scénario", "Scenario"), "run": ("Exécution", "Run"),
         "date": ("Date", "Date"), "engine": ("moteur", "engine"),
         "scope": ("Périmètre", "Scope"), "to": ("au", "to"),
@@ -108,7 +108,7 @@ def render_pdf(run: dict, lang: str = "fr") -> bytes:
                              "The complete business scope is not simulated: see diagnostics and open specifications."),
         "audit": ("Rapport généré depuis une exécution enregistrée ; les référentiels courants ne modifient pas ces chiffres.",
                   "Report generated from a saved run; changes to current reference data do not alter these figures."),
-        "footer": ("SimCO2 - Rapport de prototype non certifié", "SimCO2 - Uncertified prototype report"),
+        "footer": ("SimCO2 - Rapport de simulation non certifié", "SimCO2 - Uncertified simulation report"),
         "page": ("Page", "Page"),
     }
     def tr(key):
@@ -158,6 +158,20 @@ def render_pdf(run: dict, lang: str = "fr") -> bytes:
                          trip['depart_utc'], trip['arrive_utc']])
         story.append(KeepTogether([P(tr('trips'), 'SimSub'),
                                    grid(rows, [62, 66, 41, 161, 162], header=True)]))
+        if any(v.get("events") for v in result.get("vehicles", [])):
+            story.append(P("Vehicle schedule (UTC)" if en else "Chronologie des véhicules (UTC)", "SimSub"))
+            labels = {"service": "Passenger service" if en else "Course voyageurs",
+                      "deadhead_return": "Empty return" if en else "Retour à vide",
+                      "deadhead_final": "Final empty return" if en else "Retour final à vide",
+                      "station_detour": "Station detour" if en else "Détour station",
+                      "refuel": "Refuel" if en else "Plein",
+                      "handling": "Handling" if en else "Manipulation"}
+            for v in result.get("vehicles", []):
+                story.append(P(v["vehicle_instance"]))
+                for event in v.get("events", []):
+                    story.append(P(f"{labels.get(event['kind'], event['kind'])} : "
+                                   f"{event['start_utc']} - {event['end_utc']} | "
+                                   f"{event['distance_m']} m", "SimSmall"))
     else:
         for issue in result.get('constraints', []):
             story.append(P(f"{issue.get('code', 'diagnostic')} : {issue.get('message', '')}", 'SimWarn'))

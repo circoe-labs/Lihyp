@@ -437,7 +437,7 @@ def create_app(db_path: str | Path | None = None, *, geocoder=None, routing_prov
                         code = v["energy_code"]
                         flow = {"DIESEL": data.diesel_flow_l_per_min,
                                 "H2": data.hydrogen_flow_kg_per_min}.get(code, "0")
-                        if data.passengers > v["seats"] and float(flow) > 0:
+                        if (data.passengers > v["seats"] or (data.day_final_return and data.passengers > 0)) and float(flow) > 0:
                             needed.add(code)
                     if needed:
                         # The official fuel directory is paginated. Do not

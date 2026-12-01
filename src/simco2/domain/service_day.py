@@ -36,7 +36,7 @@ def _leg(data: dict | None, label: str) -> dict:
 def schedule_day(snapshot: dict) -> SolveResult:
     """One-way passenger runs with explicit road return / refuel legs when reusing a bus.
 
-    All buses start full at the line origin, but remain at their final destination.
+    All buses start full at the line origin, and return to the origin by default.
     The departure window is interpreted as a full service interval for this mode.
     """
     try:
@@ -108,8 +108,11 @@ def _schedule_day(snapshot: dict) -> SolveResult:
     if vehicle["energy_code"] == "ELECTRIC":
         # Charging is not a constant-flow fuel operation.
         rate = ZERO
-    if trips_needed > 1:
+    final_return = snapshot.get("day_final_return", True)
+    if trips_needed > 1 or (trips_needed and final_return):
         _leg(reverse, "retour a vide")
+    final_energy = energy_fixed(dec(reverse["distance_m"]), dec(reverse["duration_s"]), vehicle["consumption_per_km"], vehicle["consumption_per_hour"]) if final_return and trips_needed else ZERO
+    final_seconds = dec(reverse["duration_s"]) if final_return and trips_needed else ZERO
     buses: list[dict] = []
     trips: list[dict] = []
     service_dist = deadhead_dist = drive_s = stop_s = total_energy = ZERO
@@ -157,11 +160,11 @@ def _schedule_day(snapshot: dict) -> SolveResult:
         for bus in buses:
             before, fuel = bus["available_at"], bus["energy"]
             ret_energy = power(reverse)
-            if fuel >= ret_energy + route_energy + reserve:
-                arrival = before + timedelta(seconds=float(dec(reverse["duration_s"]) + dec(route["duration_s"])))
+            if fuel >= ret_energy + route_energy + final_energy + reserve:
+                arrival = before + timedelta(seconds=float(dec(reverse["duration_s"]) + dec(route["duration_s"]) + final_seconds))
                 if arrival <= stop:
                     candidates.append((arrival, bus["id"], bus, [("deadhead_return", reverse)], None))
-            if fuel < ret_energy + route_energy + reserve and rate > 0:
+            if fuel < ret_energy + route_energy + final_energy + reserve and rate > 0:
                 for option in options:
                     selected = option.get("station") or {}
                     if vehicle["energy_code"] not in selected.get("energy_codes", []):
@@ -169,14 +172,14 @@ def _schedule_day(snapshot: dict) -> SolveResult:
                     to_station = _leg(option.get("to_station"), "vers station")
                     from_station = _leg(option.get("from_station"), "retour depuis station")
                     e_to, e_back = power(to_station), power(from_station)
-                    if fuel < e_to + reserve or capacity < e_back + route_energy + reserve:
+                    if fuel < e_to + reserve or capacity < e_back + route_energy + final_energy + reserve:
                         continue
                     quantity = capacity - (fuel - e_to)
                     if quantity < 0:
                         continue
                     extra = (dec(to_station["duration_s"]) + dec(from_station["duration_s"])
                              + quantity / rate * Decimal(60) + handling_minutes * Decimal(60))
-                    arrival = before + timedelta(seconds=float(extra + dec(route["duration_s"])))
+                    arrival = before + timedelta(seconds=float(extra + dec(route["duration_s"]) + final_seconds))
                     if arrival <= stop:
                         candidates.append((arrival, bus["id"], bus,
                             [("station_detour", to_station), ("deadhead_return", from_station)],
@@ -207,7 +210,9 @@ def _schedule_day(snapshot: dict) -> SolveResult:
                           "et les débits de plein (0 interdit le plein). "
                           "Le modèle ne prouve pas l'impossibilité.")
                 return _not_solved(reason, unserved=remaining)
-            if start + timedelta(seconds=float(dec(route["duration_s"]))) > stop:
+            if capacity < route_energy + final_energy + reserve:
+                return _not_solved("Autonomie insuffisante pour la course et le retour final direct", unserved=remaining)
+            if start + timedelta(seconds=float(dec(route["duration_s"]) + final_seconds)) > stop:
                 return _not_solved("La course ne tient pas dans la plage de service", unserved=remaining)
             bus = {"id": f"V{len(buses)+1:03d}", "energy": capacity,
                    "available_at": start, "events": []}
@@ -220,6 +225,10 @@ def _schedule_day(snapshot: dict) -> SolveResult:
                       "distance_m": str(route["distance_m"]), "empty_distance_m": "0",
                       "energy_used": str(route_energy)})
         remaining -= pax
+
+    if final_return:
+        for bus in buses:
+            event(bus, "deadhead_final", bus["available_at"], leg=reverse)
 
     elapsed_s = (max((b["available_at"] for b in buses), default=start) - start).total_seconds()
     active_seconds = sum((sum((dec(e["duration_s"]) for e in b["events"]), ZERO)
@@ -283,7 +292,7 @@ def _schedule_day(snapshot: dict) -> SolveResult:
         "warnings": warnings,
         "provenance": {"route": {"provider": route.get("provider"), "source": route.get("source")},
                        "day_legs": snapshot.get("day_legs"), "station": station,
-                       "station_policy": policy,
+                       "station_policy": policy, "final_return": final_return,
                        "station_options": snapshot.get("day_station_options"),
                        "vehicle_version_id": snapshot["vehicle_version"]["id"],
                        "energy_version_id": snapshot["energy_version"]["id"],

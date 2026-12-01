@@ -40,15 +40,15 @@ def test_refuel_with_no_wait_and_separate_return_leg():
     assert Decimal(x['totals']['duration_refuel_s']) == Decimal(44)
     assert x['totals']['duration_handling_s']=='120'
     assert x['totals']['distance_passenger_m']=='200000'
-    assert x['totals']['distance_empty_m']=='100000'
-    assert Decimal(x['totals']['energy_consumed'])==Decimal('60')
-    assert Decimal(x['totals']['eur_total'])==Decimal('120')
+    assert x['totals']['distance_empty_m']=='200000'
+    assert Decimal(x['totals']['energy_consumed'])==Decimal('80')
+    assert Decimal(x['totals']['eur_total'])==Decimal('160')
     assert len(x['trips'])==2
     events=x['vehicles'][0]['events']
     assert [e['kind'] for e in events]==[
-        'service','station_detour','refuel','handling','deadhead_return','service']
-    assert Decimal(x['totals']['duration_elapsed_s'])==Decimal('21664')
-    assert Decimal(x['totals']['duration_vehicle_s'])==Decimal('21664')
+        'service','station_detour','refuel','handling','deadhead_return','service','deadhead_final']
+    assert Decimal(x['totals']['duration_elapsed_s'])==Decimal('29164')
+    assert Decimal(x['totals']['duration_vehicle_s'])==Decimal('29164')
     assert all(e['end_utc']<=events[i+1]['start_utc'] for i,e in enumerate(events[:-1]))
     assert len({row['vehicle_instance'] for row in x['trips']}) == 1
 
@@ -57,10 +57,10 @@ def test_without_station_two_coaches_work_in_parallel_and_no_refuel():
     x=schedule_day(fixture(station=False,fleet=2)).result
     assert x['totals']['vehicles_used']==2
     assert x['totals']['refuel_count']==0
-    assert x['totals']['duration_elapsed_s']=='7200.0'
-    assert x['totals']['duration_vehicle_s']=='14400'
+    assert x['totals']['duration_elapsed_s']=='14700.0'
+    assert x['totals']['duration_vehicle_s']=='29400'
     assert x['totals']['duration_wait_s']=='0'
-    assert x['totals']['distance_empty_m']=='0'
+    assert x['totals']['distance_empty_m']=='200000'
     assert len(x['vehicles'])==2
 
 
@@ -113,3 +113,17 @@ def test_automatic_station_choice_uses_routed_duration_and_no_wait():
     assert fuel[0]['station_id']=='fast'
     assert fuel[0]['station_name']=='Fast valid fuel station'
     assert result['totals']['rotations_per_vehicle']=={'V001':2}
+
+
+def test_single_course_final_return_and_opt_out():
+    data = fixture(station=False)
+    data['scenario']['passengers'] = 40
+    result = schedule_day(data).result
+    assert result['totals']['distance_empty_m'] == '100000'
+    assert result['vehicles'][0]['events'][-1]['kind'] == 'deadhead_final'
+    data['day_final_return'] = False
+    result = schedule_day(data).result
+    assert result['totals']['distance_empty_m'] == '0'
+    data['day_final_return'] = True
+    data['scenario']['window_end'] = '11:00'
+    assert schedule_day(data).result['status'] == 'no_solution_found'

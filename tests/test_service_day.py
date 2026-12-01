@@ -139,3 +139,33 @@ def test_final_refuel_single_course_and_reserve():
     assert Decimal(result['vehicles'][0]['remaining_energy']) >= Decimal('5')
     data['day_refuel_rates_per_min']['DIESEL'] = '0'
     assert schedule_day(data).result['status'] == 'no_solution_found'
+
+
+def test_automatic_fleet_occupancy_and_energy_only_cost():
+    data = fixture(station=False, fleet=1, capacity='50')
+    data['scenario']['passengers'] = 95
+    data['day_operation'] = {'automatic_fleet': True, 'occupancy_percent': 90}
+    result = schedule_day(data).result
+    assert result['status'] == 'feasible_not_proven'
+    assert result['totals']['effective_seats'] == 45
+    assert result['totals']['vehicles_used'] == 3
+    assert result['totals']['trips'] == 3
+    assert sum(t['passengers'] for t in result['trips']) == 95
+    assert max(t['passengers'] for t in result['trips']) <= 45
+    assert Decimal(result['totals']['energy_eur']) == Decimal('240')
+    assert len(result['totals']['fleet_reasons']) == 2
+
+
+def test_passenger_stops_and_car_time_are_included():
+    data = fixture(station=False)
+    data['scenario']['passengers'] = 40
+    data['scenario']['route']['profile'] = 'driving-car'
+    data['day_operation'] = {'initial_boarding_minutes': 15,
+        'destination_stop_minutes': 30, 'final_unloading_minutes': 15,
+        'car_time_extra_percent': 20}
+    result = schedule_day(data).result
+    assert result['status'] == 'feasible_not_proven'
+    assert Decimal(result['totals']['duration_driving_s']) == Decimal('17640')
+    assert Decimal(result['totals']['duration_elapsed_s']) == Decimal('21240')
+    assert [e['kind'] for e in result['vehicles'][0]['events']] == [
+        'boarding', 'service', 'destination_stop', 'deadhead_final', 'unloading']

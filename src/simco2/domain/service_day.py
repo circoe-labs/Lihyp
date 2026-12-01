@@ -63,7 +63,19 @@ def _schedule_day(snapshot: dict) -> SolveResult:
         raise DomainError("energy_mismatch", "Energie et unite incompatibles")
     if energy.get("country_iso") != scenario.get("country_iso"):
         raise DomainError("country_mismatch", "Pays du tarif incompatible")
-    route = _leg(scenario["route"], "aller")
+    operation = snapshot.get("day_operation") or {}
+    multiplier = Decimal(1) + dec(operation.get("car_time_extra_percent", 0)) / 100
+    def adjusted(leg):
+        if not leg:
+            return leg
+        if leg.get("profile", scenario["route"].get("profile")) != "driving-car":
+            return leg
+        return {**leg, "duration_s": str(dec(leg["duration_s"]) * multiplier)}
+    route = _leg(adjusted(scenario["route"]), "aller")
+    initial_s = dec(operation.get("initial_boarding_minutes", 0)) * 60
+    destination_s = dec(operation.get("destination_stop_minutes", 0)) * 60
+    origin_s = dec(operation.get("origin_stop_minutes", 0)) * 60
+    unloading_s = dec(operation.get("final_unloading_minutes", 0)) * 60
     start = local_to_utc(f"{scenario['start_date']}T{scenario['window_start']}:00", scenario["timezone"])
     stop = local_to_utc(f"{scenario['end_date']}T{scenario['window_end']}:00", scenario["timezone"])
     if stop <= start:
@@ -74,7 +86,14 @@ def _schedule_day(snapshot: dict) -> SolveResult:
     seats, passengers, fleet_limit = int(vehicle["seats"]), int(scenario["passengers"]), int(scenario["max_vehicles"])
     if seats <= 0 or passengers < 0 or fleet_limit < 0:
         raise DomainError("invalid_capacity", "Places, demande ou parc invalides")
-    trips_needed = ceil(passengers / seats)
+    effective_seats = max(1, seats * int(operation.get("occupancy_percent", 100)) // 100)
+    trips_needed = max(ceil(passengers / effective_seats), int(operation.get("minimum_round_trips", 0)))
+    if operation.get("automatic_fleet"):
+        fleet_limit = trips_needed
+    fleet_reasons = []
+    # Spread the outbound demand across all requested departures.
+    if trips_needed and passengers < trips_needed:
+        return _not_solved("Nombre de courses supérieur au nombre de voyageurs aller", unserved=passengers)
     if trips_needed > 500:
         return _not_solved("Etude trop grande pour le planificateur indicatif (500 courses maximum)",
                            code="prototype_trip_limit", unserved=passengers)
@@ -89,7 +108,7 @@ def _schedule_day(snapshot: dict) -> SolveResult:
                              "message": "Une course depasse l'autonomie et aucune recharge en route n'est prevue"}],
             "unserved_passengers": passengers, "trips": [], "vehicles": [], "totals": None,
         })
-    reverse = snapshot.get("day_legs", {}).get("reverse")
+    reverse = adjusted(snapshot.get("day_legs", {}).get("reverse"))
     station = snapshot.get("day_station")
     detour = snapshot.get("day_legs", {}).get("via_station")
     policy = snapshot.get("day_station_policy", "imposed" if station else "none")
@@ -108,7 +127,7 @@ def _schedule_day(snapshot: dict) -> SolveResult:
     if vehicle["energy_code"] == "ELECTRIC":
         # Charging is not a constant-flow fuel operation.
         rate = ZERO
-    final_return = snapshot.get("day_final_return", True)
+    final_return = snapshot.get("day_final_return", True) or bool(operation.get("minimum_round_trips"))
     if trips_needed > 1 or (trips_needed and final_return):
         _leg(reverse, "retour a vide")
     buses: list[dict] = []
@@ -160,8 +179,8 @@ def _schedule_day(snapshot: dict) -> SolveResult:
             selected = option.get("station") or {}
             if vehicle["energy_code"] not in selected.get("energy_codes", []):
                 continue
-            to_station = _leg(option.get("to_station"), "vers station")
-            from_station = _leg(option.get("from_station"), "retour depuis station")
+            to_station = _leg(adjusted(option.get("to_station")), "vers station")
+            from_station = _leg(adjusted(option.get("from_station")), "retour depuis station")
             e_to, e_back = power(to_station), power(from_station)
             if fuel < e_to + reserve or capacity < e_back + reserve:
                 continue
@@ -172,6 +191,7 @@ def _schedule_day(snapshot: dict) -> SolveResult:
                    selected, capacity - e_back)
 
     def final_plan(fuel, arrival):
+        arrival += timedelta(seconds=float(destination_s + unloading_s))
         if not final_return:
             return (ZERO, [], None, fuel) if arrival <= stop else None
         if fuel >= power(reverse) + reserve and arrival + timedelta(seconds=float(dec(reverse["duration_s"]))) <= stop:
@@ -198,14 +218,14 @@ def _schedule_day(snapshot: dict) -> SolveResult:
             event(bus, kind, bus["available_at"], leg=leg)
 
     for trip_num in range(trips_needed):
-        pax = min(remaining, seats)
+        pax = min(effective_seats, ceil(remaining / (trips_needed - trip_num)))
         candidates = []
         for bus in buses:
             for duration, chain, selected, fuel in return_options(bus["energy"], "deadhead_return"):
                 if fuel < route_energy + reserve:
                     continue
                 arrival = bus["available_at"] + timedelta(
-                    seconds=float(duration + dec(route["duration_s"])))
+                    seconds=float(destination_s + duration + origin_s + dec(route["duration_s"])))
                 plan = final_plan(fuel - route_energy, arrival)
                 if plan is not None:
                     candidates.append((arrival, bus["id"], bus, chain, selected))
@@ -214,7 +234,11 @@ def _schedule_day(snapshot: dict) -> SolveResult:
         chosen = min(candidates, key=lambda t: (t[0], t[1])) if candidates else None
         if chosen is not None:
             _, _, bus, chain, station_chosen = chosen
+            if destination_s:
+                event(bus, "destination_stop", bus["available_at"], duration=destination_s)
             execute_return(bus, chain, station_chosen)
+            if origin_s:
+                event(bus, "origin_stop", bus["available_at"], duration=origin_s)
         else:
             if len(buses) >= fleet_limit:
                 reason = ("Aucune rotation supplémentaire trouvée avec le parc et les horaires. "
@@ -222,12 +246,16 @@ def _schedule_day(snapshot: dict) -> SolveResult:
                           "et les débits de plein (0 interdit le plein). "
                           "Le modèle ne prouve pas l'impossibilité.")
                 return _not_solved(reason, unserved=remaining)
-            arrival = start + timedelta(seconds=float(dec(route["duration_s"])))
+            arrival = start + timedelta(seconds=float(initial_s + dec(route["duration_s"])))
             if final_plan(capacity - route_energy, arrival) is None:
                 return _not_solved("Course et retour final incompatibles avec autonomie ou horaires", unserved=remaining)
             bus = {"id": f"V{len(buses)+1:03d}", "energy": capacity,
                    "available_at": start, "events": []}
+            if buses:
+                fleet_reasons.append({"vehicle": bus["id"], "reason": "Aucun véhicule déjà engagé ne peut effectuer une course supplémentaire et rentrer dans les horaires avec sa réserve et les stations disponibles."})
             buses.append(bus)
+            if initial_s:
+                event(bus, "boarding", start, duration=initial_s)
         depart = bus["available_at"]
         event(bus, "service", depart, leg=route)
         trips.append({"trip_id": f"T{trip_num+1:03d}", "vehicle_instance": bus["id"],
@@ -242,7 +270,15 @@ def _schedule_day(snapshot: dict) -> SolveResult:
             plan = final_plan(bus["energy"], bus["available_at"])
             if plan is None:
                 return _not_solved("Retour final impossible avec les données disponibles")
+            if destination_s:
+                event(bus, "destination_stop", bus["available_at"], duration=destination_s)
             execute_return(bus, plan[1], plan[2])
+            if unloading_s:
+                event(bus, "unloading", bus["available_at"], duration=unloading_s)
+    else:
+        for bus in buses:
+            if destination_s + unloading_s:
+                event(bus, "unloading", bus["available_at"], duration=destination_s + unloading_s)
 
     elapsed_s = (max((b["available_at"] for b in buses), default=start) - start).total_seconds()
     active_seconds = sum((sum((dec(e["duration_s"]) for e in b["events"]), ZERO)
@@ -292,6 +328,8 @@ def _schedule_day(snapshot: dict) -> SolveResult:
             "rotations_per_vehicle": {b["id"]: sum(e["kind"] == "service" for e in b["events"])
                                       for b in buses},
             "energy_unit": vehicle["unit"], "eur_total": costs["total_eur"],
+            "energy_eur": costs["energy_eur"], "consumption_per_100km": dec(vehicle["consumption_per_km"]) * 100,
+            "effective_seats": effective_seats, "fleet_reasons": fleet_reasons,
             "eur_per_vehicle": safe_ratio(costs["total_eur"], dec(len(buses))),
             "eur_per_km": safe_ratio(costs["total_eur"], (service_dist + deadhead_dist)/Decimal(1000)),
             "eur_per_passenger": safe_ratio(costs["total_eur"], dec(passengers)),

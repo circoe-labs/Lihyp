@@ -1,6 +1,6 @@
 # Retour final, énergies et stations
 
-Le retour final vers l'origine commerciale est activé par défaut en mode rotations. Les kilomètres, coûts, émissions, énergie et durée sont intégrés. Le planificateur réserve l'autonomie du retour direct après chaque course. Il ne planifie pas encore un plein exclusivement pour le dernier retour ; une solution non trouvée n'est pas une preuve d'impossibilité. Le dépôt distinct reste hors périmètre.
+Le retour final vers l'origine commerciale est activé par défaut en mode rotations. Les kilomètres, coûts, émissions, énergie et durée sont intégrés. Le planificateur vérifie après chaque course qu'un retour direct ou via une station compatible est possible dans la plage horaire avec la réserve requise. Un plein final est possible ; une solution non trouvée n'est pas une preuve d'impossibilité. Le dépôt distinct reste hors périmètre.
 
 Les nouveaux codes GNL, GNC, BIOGNL, H2_RENEWABLE, H2_LOW_CARBON et H2_FOSSIL sont disponibles sans écraser les versions existantes. Les prix et facteurs restent à saisir par l'administrateur. Pour l'électricité, le SDES publie 0,1488 EUR/kWh hors TVA pour les entreprises en 2025 (23/07/2026) : https://www.statistiques.developpement-durable.gouv.fr/prix-de-lelectricite-en-france-et-dans-lunion-europeenne-en-2025?dossier=172&rubrique=21 . Ce n'est pas un tarif de recharge publique. Les hypothèses précédentes GNL 1,40 EUR/kg, H2 12 EUR/kg et facteurs 0,064 / 3,31 / 3,32 sont indicatives, non validées à périmètre comparable ; ne pas les injecter automatiquement.
 

@@ -250,6 +250,16 @@ class ComparisonInput(StrictInput):
     infrastructure_daily_eur: str = "0"
     day_plan: bool = False
     day_final_return: bool = True
+    automatic_fleet: bool = False
+    occupancy_percent: int = Field(default=100, ge=1, le=100)
+    minimum_round_trips: int = Field(default=0, ge=0, le=500)
+    initial_boarding_minutes: int = Field(default=0, ge=0, le=180)
+    destination_stop_minutes: int = Field(default=0, ge=0, le=180)
+    origin_stop_minutes: int = Field(default=0, ge=0, le=180)
+    final_unloading_minutes: int = Field(default=0, ge=0, le=180)
+    car_time_extra_percent: int = Field(default=0, ge=0, le=100)
+    lunch_minutes: int = Field(default=0, ge=0, le=180)
+    lunch_start: str = Field(default="12:00", pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
     station_policy: Literal["automatic", "imposed", "none"] = "automatic"
     refuel_station: DayStationInput | None = None
     diesel_flow_l_per_min: str = "0"

@@ -55,7 +55,7 @@ def test_automatic_station_is_routed_and_selected_per_diesel_solution(tmp_path):
     assert first['totals']['rotations_per_vehicle'] == {'V001': 2}
     events = first['vehicles'][0]['events']
     assert [x['kind'] for x in events] == ['service', 'station_detour', 'refuel',
-                                         'handling', 'deadhead_return', 'service']
+                                         'handling', 'deadhead_return', 'service', 'deadhead_final']
     assert events[2]['station_id'] == 'gazole-test'
     assert events[2]['station_name'] == "Station gazole d'essai"
     assert first['totals']['duration_wait_s'] == '0'

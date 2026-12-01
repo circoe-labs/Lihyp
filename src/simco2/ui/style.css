@@ -454,3 +454,5 @@
 .ux-vehicle-input #vehicle-compare-options .compare-option small{font-size:12px;line-height:1.5;margin-top:5px}
 .ux-vehicle-input #vehicle-compare-options .compare-option-unavailable{cursor:not-allowed}
 #vehicle-selection-count{margin:0}
+
+.daily-chart{margin-top:16px;display:grid;gap:8px}.daily-chart-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px}.daily-chart-track{grid-column:1/-1;background:#e6edef;border-radius:4px;height:12px;overflow:hidden}.daily-chart-track>div{height:100%;background:#087e8b;border-radius:4px}

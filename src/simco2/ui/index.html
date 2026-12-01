@@ -97,7 +97,16 @@
 <div class="wide day-planner-settings">
                   <label class="day-plan-toggle"><input type="checkbox" name="day_plan" id="day-plan-enabled" checked /> <span data-i18n="dayPlanToggle">Planifier les rotations et les pleins</span></label>
                   <p class="small muted" data-i18n="dayPlanNotice">Calcule les trajets retour à vide et les arrêts éventuels. Fin de plage = fin du dernier trajet. Aucune attente à la station.</p>
-                  <div id="day-plan-details" class="day-plan-details"><label><input type="checkbox" id="day-final-return" checked /> <span data-i18n="dayFinalReturn">Retour final à vide</span></label>
+                  <div id="day-plan-details" class="day-plan-details">
+                    <div class="form-grid">
+                      <label><span data-i18n="occupancy">Remplissage maximal (%)</span><input name="occupancy_percent" type="number" min="1" max="100" value="90" required /></label>
+                      <label><span data-i18n="minRoundTrips">Allers-retours minimum (0 = selon demande)</span><input name="minimum_round_trips" type="number" min="0" max="500" value="0" required /></label>
+                      <label><span data-i18n="initialBoarding">Chargement initial (min)</span><input name="initial_boarding_minutes" type="number" min="0" max="180" value="15" required /></label>
+                      <label><span data-i18n="destinationStop">Arrêt destination (min)</span><input name="destination_stop_minutes" type="number" min="0" max="180" value="30" required /></label>
+                      <label><span data-i18n="originStop">Arrêt entre rotations (min)</span><input name="origin_stop_minutes" type="number" min="0" max="180" value="15" required /></label>
+                      <label><span data-i18n="finalUnloading">Déchargement final (min)</span><input name="final_unloading_minutes" type="number" min="0" max="180" value="15" required /></label>
+                      <label><span data-i18n="carTimeExtra">Majoration routage voiture (%)</span><input name="car_time_extra_percent" type="number" min="0" max="100" value="20" required /></label>
+                    </div><label><input type="checkbox" id="day-final-return" checked /> <span data-i18n="dayFinalReturn">Retour final à vide</span></label>
                     <label class="wide"><span data-i18n="stationPolicy">Politique de ravitaillement</span>
                       <select id="station-policy" name="station_policy">
                         <option value="automatic" selected data-i18n="stationAuto">Automatique : rechercher une station compatible si nécessaire</option>
@@ -121,7 +130,7 @@
                 <details class="wide advanced-settings"><summary data-i18n="advancedSettings">Options avancées (facultatif)</summary><div class="form-grid">
                   <label><span data-i18n="windowStart">Départs de</span><input name="window_start" type="time" value="08:00" required /></label>
                   <label><span data-i18n="windowEnd">à</span><input name="window_end" type="time" value="18:00" required /></label>
-                  <label><span data-i18n="maxVehicles">Véhicules disponibles</span><input name="max_vehicles" type="number" min="0" value="2" required /></label>
+                  <label><span data-i18n="maxVehicles">Véhicules disponibles (facultatif)</span><input name="max_vehicles" type="number" min="1" max="1000" placeholder="Automatique" /></label>
                   <label><span data-i18n="tcoScope">Périmètre coût</span><select name="tco_scope"><option value="variable" data-i18n="tcoVariable">Exploitation variable</option><option value="vehicle" data-i18n="tcoVehicle">TCO véhicule</option><option value="complete" data-i18n="tcoComplete">TCO exploitation partiel</option></select></label>
                   <label><span data-i18n="co2Scope">Périmètre émissions</span><select name="emission_scope"><option value="direct" data-i18n="co2Direct">Direct</option><option value="well_to_wheel" data-i18n="co2Wtw">Puits à la roue</option></select></label>
                   <label><span data-i18n="infrastructureCost">Infrastructure EUR/jour</span><input name="infrastructure_daily_eur" value="0" inputmode="decimal" required /></label>

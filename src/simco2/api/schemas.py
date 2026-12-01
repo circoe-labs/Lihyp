@@ -249,6 +249,7 @@ class ComparisonInput(StrictInput):
     emission_scope: Literal["direct", "well_to_wheel"] = "direct"
     infrastructure_daily_eur: str = "0"
     day_plan: bool = False
+    day_final_return: bool = True
     station_policy: Literal["automatic", "imposed", "none"] = "automatic"
     refuel_station: DayStationInput | None = None
     diesel_flow_l_per_min: str = "0"

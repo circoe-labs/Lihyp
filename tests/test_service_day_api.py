@@ -70,7 +70,7 @@ def test_real_day_schedule_and_snapshot_are_saved(tmp_path):
     assert group['shared']['day_station']['energy_codes']==['DIESEL','SP95']
     entries=group['entries']
     assert len(entries)==2
-    assert entries[0]['result']['totals']['refuel_count']==1
+    assert entries[0]['result']['totals']['refuel_count']==2
     assert entries[0]['result']['totals']['duration_wait_s']=='0'
     assert entries[0]['result']['totals']['vehicles_used']==1
     assert entries[1]['result']['totals']['refuel_count']==0

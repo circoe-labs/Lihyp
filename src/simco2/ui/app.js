@@ -118,7 +118,7 @@
       stationHeavyLane:'Piste poids lourds déclarée',station24h:'Automate 24 h déclaré',
       stationYes:'Oui',stationNo:'Non précisé',stationServices:'Services déclarés',
 
-      dayPlanToggle:'Planifier les rotations et les pleins',
+      occupancy:'Remplissage maximal (%)',minRoundTrips:'Allers-retours minimum (0 = selon demande)',initialBoarding:'Chargement initial (min)',destinationStop:'Arrêt destination (min)',originStop:'Arrêt entre rotations (min)',finalUnloading:'Déchargement final (min)',carTimeExtra:'Majoration routage voiture (%)',dayPlanToggle:'Planifier les rotations et les pleins',
       dayPlanNotice:'Trajets retour routés séparément. La fin de plage devient la fin du service. Aucune attente à la station.',
       selectedRefuelStation:'Station imposée :',noRefuelStation:'Aucune station imposée.',
       stationPolicy:'Politique de ravitaillement',stationAuto:'Automatique : station compatible si un plein est nécessaire',
@@ -291,7 +291,7 @@
       stationHeavyLane:'Reported heavy vehicle lane',station24h:'Reported 24h pump',
       stationYes:'Yes',stationNo:'Not specified',stationServices:'Reported services',
 
-      dayPlanToggle:'Schedule daily rotations and refuelling',
+      occupancy:'Maximum occupancy (%)',minRoundTrips:'Minimum round trips (0 = demand based)',initialBoarding:'Initial boarding (min)',destinationStop:'Destination stop (min)',originStop:'Stop between trips (min)',finalUnloading:'Final unloading (min)',carTimeExtra:'Car routing time uplift (%)',dayPlanToggle:'Schedule daily rotations and refuelling',
       dayPlanNotice:'Reverse legs are separately routed. End time means service completion. No station waiting time.',
       selectedRefuelStation:'Required station:',noRefuelStation:'No required station.',
       stationPolicy:'Refuelling policy',stationAuto:'Automatic: compatible station if refuelling is needed',
@@ -1287,13 +1287,13 @@
     const shared=comparison.shared;
     const validEntries=comparison.entries.filter(e=>e.result.status==='feasible_not_proven'
       && e.result.totals && Number.isFinite(Number(e.result.totals.eur_total)));
-    const cheapest=[...validEntries].sort((a,b)=>Number(a.result.totals.eur_total)-Number(b.result.totals.eur_total))[0]||null;
+    const cheapest=[...validEntries].sort((a,b)=>Number(a.result.cost_breakdown.energy_eur)-Number(b.result.cost_breakdown.energy_eur))[0]||null;
     root.innerHTML=`<div class="ux-card-head"><div><h3>${esc(t('uxComparisonTitle'))}</h3>
       <p class="small muted">${esc(comparison.name)} · ${esc(shared.route.origin)} → ${esc(shared.route.destination)} · ${esc(shared.passengers)} ${esc(t('passengers'))}</p></div></div>
       <div class="table-wrap comparison-table ux-comparison-table"><table><thead><tr>
         <th>${esc(t('vehicle'))}</th><th>${esc(t('compareFeasibility'))}</th>
         <th>${esc(t('uxTotalTime'))}</th><th>${esc(t('uxCoursesDone'))}</th>
-        <th>${esc(t('compareCost'))}</th><th>${esc(t('compareEmissions'))}</th>
+        <th>${language==='fr'?'Véhicules nécessaires':'Vehicles needed'}</th><th>${language==='fr'?'Énergie consommée':'Energy consumed'}</th><th>${language==='fr'?'Énergie €/jour':'Energy €/day'}</th><th>${esc(t('compareCost'))}</th><th>${esc(t('compareEmissions'))}</th>
         <th>${esc(t('uxFuelStops'))}</th><th>${esc(t('actions'))}</th>
         </tr></thead><tbody>${comparison.entries.map(entry=>{
           const {total,duration}=comparisonTotals(comparison,entry), valid=!!total && entry.result.status==='feasible_not_proven';
@@ -1303,12 +1303,19 @@
             <td><span class="ux-status ${valid?'ux-status-good':'ux-status-caution'}">${esc(valid?t('compareStatus'):t('status_'+entry.result.status))}</span>${warnings?`<small>${esc(warnings)}</small>`:''}</td>
             <td>${valid && duration!==null ? esc(routeTime(Number(duration))):'—'}</td>
             <td>${valid?esc(total.trips ?? '—'):'—'}</td>
-            <td>${valid?esc(number(total.eur_total,2))+' €':'—'}</td>
+            <td>${valid?esc(total.vehicles_used):'—'}${valid?(total.fleet_reasons||[]).map(r=>`<small>${esc(r.vehicle)} : ${esc(r.reason)}</small>`).join(''):''}</td><td>${valid?esc(number(total.energy_consumed,2))+' '+esc(total.energy_unit):'—'}</td><td>${valid?esc(number(entry.result.cost_breakdown.energy_eur,2))+' €':'—'}</td><td>${valid?esc(number(total.eur_total,2))+' €':'—'}</td>
             <td>${valid && total.kgco2e_total!==null?esc(number(total.kgco2e_total,2))+' kg':'—'}</td>
             <td>${valid?esc(total.refuel_count??0):'—'}</td>
             <td><div class="ux-table-actions"><button type="button" class="table-action" data-view-timeline="${esc(entry.run_id)}">${esc(t('uxSelectDetail'))}</button><button type="button" class="table-action" data-compare-pdf="${esc(entry.run_id)}">PDF</button></div></td></tr>`;
         }).join('')}</tbody></table></div>
         <p class="small warning-text">${esc(t('compareReadOnly'))} · ${esc(t(shared.day_plan?'dayPlanUnverified':'dayBasicNotice'))}</p>`;
+    if(validEntries.length) {
+      const chart=(title,metric,unit)=> {
+        const max=Math.max(1,...validEntries.map(metric));
+        return '<section class="daily-chart"><h4>'+esc(title)+'</h4>'+validEntries.map(e=>'<div class="daily-chart-row"><span>'+esc(e.vehicle_version.payload.label)+'</span><strong>'+esc(number(metric(e),2))+' '+unit+'</strong><div class="daily-chart-track"><div style="width:'+Math.max(0,metric(e)/max*100)+'%"></div></div></div>').join('')+'</section>';
+      };
+      root.insertAdjacentHTML('beforeend',chart(language==='fr'?'Coût énergétique journalier':'Daily energy cost',e=>Number(e.result.cost_breakdown.energy_eur),'€')+chart('CO₂e',e=>Number(e.result.totals.kgco2e_total),'kg'));
+    }
     if(shared.day_plan && (shared.day_station_search_warnings||[]).length) {
       root.insertAdjacentHTML('beforeend',`<details class="ux-warnings"><summary>${esc(t('stationSearchLimits'))}</summary><ul>${shared.day_station_search_warnings.map(v=>`<li>${esc(v)}</li>`).join('')}</ul></details>`);
     }
@@ -1391,6 +1398,8 @@
       active_duration_s:String(events.reduce((sum,e)=>sum+Number(e.duration_s||0),0))}));
   }
   function eventLabel(kind) {
+    const labels={boarding:['Chargement','Boarding'],destination_stop:['Arrêt destination','Destination stop'],origin_stop:['Arrêt entre rotations','Stop between trips'],unloading:['Déchargement','Unloading']};
+    if(labels[kind]) return labels[kind][language==='fr'?0:1];
     return t(({service:'dayService',deadhead_return:'dayDeadhead',deadhead_final:'dayFinal',station_detour:'dayDetour',
       refuel:'dayRefuel',handling:'dayHandling'})[kind]||'dayService');
   }
@@ -1447,10 +1456,11 @@
     const ids=selectedComparableIds();
     const body={name:d.name,route_quote_id:currentQuote,vehicle_version_ids:ids,
       country_iso:'FR',start_date:d.start_date,passengers:Number(d.passengers),
-      window_start:d.window_start,window_end:d.window_end,max_vehicles:Number(d.max_vehicles),
+      window_start:d.window_start,window_end:d.window_end,max_vehicles:d.max_vehicles?Number(d.max_vehicles):1000,automatic_fleet:!d.max_vehicles,
       tco_scope:d.tco_scope,emission_scope:d.emission_scope,infrastructure_daily_eur:d.infrastructure_daily_eur,
       day_plan:$('day-plan-enabled').checked,day_final_return:$('day-final-return').checked};
     if(body.day_plan) {
+      for(const key of ['occupancy_percent','minimum_round_trips','initial_boarding_minutes','destination_stop_minutes','origin_stop_minutes','final_unloading_minutes','car_time_extra_percent']) body[key]=Number(d[key]);
       body.station_policy=$('station-policy').value;
       body.refuel_station=body.station_policy==='imposed' ? plannedStation : null;
       body.diesel_flow_l_per_min=String(d.diesel_flow_l_per_min||'0').replace(',','.');

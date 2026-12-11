@@ -225,6 +225,45 @@ class AlternativeStationDirectory:
             except (httpx.HTTPError, KeyError, ValueError, TypeError):
                 failed = True
                 warning += " Flux GNV indisponible ou incomplet."
-            result = {"stations": list({s["id"]: s for s in stations}.values()), "warning": warning}
+            result = {"stations": list({s["id"]: s for s in stations}.values()), "warning": warning, "unavailable": failed}
             self.cache[area] = (monotonic() + (60 if failed else 900), result)
             return result
+
+
+# User-provided station addresses; coordinates independently sourced where available.
+# Missing coordinates deliberately remain null, never substituted with town centres.
+def electric_station(key, name, address, department, lat, lon, source, coordinate_source=None, power=None, heavy=False):
+    return {"id": "electric-" + key, "name": name, "address": address,
+            "department_code": department, "latitude": lat, "longitude": lon,
+            "category": "alternative", "energy_codes": ["ELECTRIC"],
+            "source": source, "coordinates_source": coordinate_source,
+            "max_power_kw": power, "heavy_vehicle_lane_reported": heavy,
+            "bus_compatibility": "not_confirmed", "operational_status": "listed_unverified"}
+
+
+NORMANDY_ELECTRIC = (
+    electric_station("milence-caen", "Milence – Hub Caen", "4 Rue Joséphine Baker, 14120 Mondeville", "14",
+                     None, None, "https://milence.com/location/mondeville/", power=400, heavy=True),
+    electric_station("oreve-caen", "Oreve – Caen Est", "5 Rue Becquerel, 14120 Mondeville", "14",
+                     None, None, "https://oreve.com/", heavy=True),
+    electric_station("milence-rouen", "Milence – Hub Rouen", "ZAC Ecoparc 2, 251 Allée de la Fosse Moret, 27400 Heudebouville", "27",
+                     49.194535, 1.225210, "https://milence.com/location/heudebouville/",
+                     "https://www.stationscarburants.fr/borne-electrique/station/milence-charging-hub-heudebouville-heudebouville-27/", 400, True),
+    electric_station("zunder-nonancourt", "Zunder – Nonancourt", "D53, 27320 La Madeleine-de-Nonancourt", "27",
+                     48.7800233, 1.2051207, "https://www.zunder.com/fr/station-de-recharge-ultra-rapide-zunder-vl-pl-a-nonancourt-eure/",
+                     "https://openchargemap.org/poi/details/480762", 400, True),
+    electric_station("zunder-a28", "Zunder – Aire de Risle-et-Charentonne (A28)", "Autoroute A28, 27300 Courbépine", "27",
+                     49.1386279, 0.5787315, "https://www.zunder.com/fr/station-de-recharge-ultra-rapide-zunder-pour-vl-et-pl-sur-laire-de-risle-et-charentonne-a28/",
+                     "https://openchargemap.org/poi/details/487294", heavy=True),
+    electric_station("yaway-bretteville", "YAWAY Connect – Bretteville-sur-Odon", "60 Rue Philippe Livry-Level, 14760 Bretteville-sur-Odon", "14",
+                     49.173714, -0.435742, "https://yaway-recharge.eu/mise-en-service-de-notre-station-yaway-connect-a-bretteville-sur-odon/",
+                     "https://www.stationscarburants.fr/borne-electrique/station/bretteville-sur-odon-bretteville-sur-odon-14/", 300),
+    electric_station("yaway-pont", "YAWAY Connect – Pont-l'Évêque", "Parc d'Activité du Grieu, 2 Rue Marie Curie, 14130 Pont-l'Évêque", "14",
+                     49.2857, 0.205426, "https://yaway-recharge.eu/yaway-connect-pont-leveque-normandie/",
+                     "https://missionfranceguichet.fr/en/transport-mobility-commune-pont-l-eveque-14", 300),
+    electric_station("zunder-fleury", "Zunder – Fleury", "La Maison Neuve, 50800 Fleury", "50",
+                     48.841977, -1.251014, "https://www.zunder.com/fr/station-de-recharge-ultra-rapide-zunder-a-fleury/",
+                     "https://odre.opendatasoft.com/explore/dataset/bornes-irve/", 400),
+    electric_station("zunder-periers", "Zunder – Périers", "1 Rue de Bastogne, 50190 Périers", "50",
+                     None, None, "https://www.applivoiture.fr/bornes-recharge-electrique/saint-andre-de-bohon-50500"),
+)

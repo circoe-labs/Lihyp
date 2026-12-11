@@ -52,7 +52,7 @@ def test_stations_and_energy_catalogue_layout_matches_reviewed_mockups():
     html = (UI / 'index.html').read_text(encoding='utf-8')
     js = (UI / 'app.js').read_text(encoding='utf-8')
     css = (UI / 'style.css').read_text(encoding='utf-8')
-    for control in ('station-filter-h2', 'station-filter-petrol',
+    for control in ('station-filter-h2', 'station-filter-gnl', 'station-filter-electric',
                     'station-filter-diesel', 'station-list', 'station-details'):
         assert f'id="{control}"' in html
     assert 'station-explorer-grid' in css
@@ -65,3 +65,14 @@ def test_stations_and_energy_catalogue_layout_matches_reviewed_mockups():
     assert 'id="energy-editor"' in html
     assert 'data-energy-edit=' in js and 'data-energy-remove=' in js
     assert 'archiveEnergyConfirm' in js
+
+
+def test_station_filters_and_localized_feed_warnings():
+    html = (UI / 'index.html').read_text(encoding='utf-8')
+    js = (UI / 'app.js').read_text(encoding='utf-8')
+    for key in ('petrol', 'manual', 'gnc'):
+        assert f'id="station-filter-{key}"' not in html
+    assert "electricStationBadge:'Electric'" in js
+    assert "gnvUnavailable:'Natural gas station feed unavailable or incomplete.'" in js
+    assert "t('gnvUnavailable')" in js
+    assert 's.latitude!=null && s.longitude!=null' in js

@@ -193,3 +193,13 @@ def test_upper_normandy_station_area_is_server_filtered_and_cached(tmp_path):
         result2=directory.page(0, 100, area='normandy')
         assert len(result2['stations'])==3
         assert len(calls)==2
+
+
+def test_curated_electric_stations_are_scoped_and_have_stable_ids():
+    from simco2.adapters.discovery import NORMANDY_ELECTRIC
+    assert len(NORMANDY_ELECTRIC) == 9
+    assert len({s['id'] for s in NORMANDY_ELECTRIC}) == 9
+    assert all(s['energy_codes'] == ['ELECTRIC'] for s in NORMANDY_ELECTRIC)
+    assert sum(s['department_code'] == '27' for s in NORMANDY_ELECTRIC) == 3
+    assert all(s['bus_compatibility'] == 'not_confirmed' for s in NORMANDY_ELECTRIC)
+    assert all(s['coordinates_source'] for s in NORMANDY_ELECTRIC if s['latitude'] is not None)
